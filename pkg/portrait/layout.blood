@@ -1,5 +1,5 @@
 /// Where each star sits. The start is the centre, each ring is one move farther out, and a star
-/// stays near the one that first reached it.
+/// stays near the ones that lead to it.
 namespace portrait
 
 priv const TAU: f64 = 6.283185307179586
@@ -11,31 +11,75 @@ pub struct Place {
     pub y: f64
 }
 
+/// How far a ring is evened out: at 0 each star sits where its threads pull it, and at 1 the stars
+/// of a ring are equally far apart.
+priv const EVENNESS: f64 = 0.75
+
+/// Angles are compared as whole numbers, so that rounding cannot change the order of two stars.
+priv const ANGLE_STEPS: f64 = 1000000.0
+
+@derive(Copy)
+priv struct Pull {
+    star: u64
+    angle: f64
+}
+
 /// Lays `map` out inside a circle of `radius` around `centre`.
 pub fn lay_out(map: atlas.Atlas, centre: Place, radius: f64) -> Vec<Place> {
     let count = map.stars.len()
-    let leaves: Vec<u64> = Vec.filled(count, 0)
-    // Stars are in the order they were reached, so every child follows its parent.
-    for back in 0..count {
-        let i = count - 1 - back
-        if leaves[i] == 0 { leaves[i] = 1 }
-        if map.stars[i].arrival is .Some(arrival) { leaves[arrival.from] += leaves[i] }
-    }
-    let from: Vec<f64> = Vec.filled(count, 0.0)
-    let used: Vec<f64> = Vec.filled(count, 0.0)
     let rings = map.depth().to_f64()
+    let angles: Vec<f64> = Vec.filled(count, 0.0)
+    let pull_x: Vec<f64> = Vec.filled(count, 0.0)
+    let pull_y: Vec<f64> = Vec.filled(count, 0.0)
+    let edge = 0
+    let first = 0
+    // Both the stars and the edges are in the order they were reached, so each ring is one run of
+    // stars, and all the threads that lead into it have been followed by the time it is placed.
+    while first < count {
+        let depth = map.stars[first].depth
+        let last = first
+        while last < count && map.stars[last].depth == depth { last += 1 }
+        let ring = [Pull { star: i, angle: wanted(map, angles, pull_x[i], pull_y[i], i) } for i in first..last]
+        // Everything in the first ring is pulled the same way, by the start, so it is simply shared out.
+        spread(ring, if depth == 1 { 1.0 } else { EVENNESS }, mut angles)
+        while edge < map.edges.len() && map.edges[edge].from < last {
+            let e = map.edges[edge]
+            if map.stars[e.to].depth == depth + 1 {
+                pull_x[e.to] += std.f64.cos(angles[e.from])
+                pull_y[e.to] += std.f64.sin(angles[e.from])
+            }
+            edge += 1
+        }
+        first = last
+    }
     let places: Vec<Place> = []
     for i in 0..count {
-        let share = TAU * leaves[i].to_f64() / leaves[0].to_f64()
-        if map.stars[i].arrival is .Some(arrival) {
-            from[i] = from[arrival.from] + used[arrival.from]
-            used[arrival.from] = used[arrival.from] + share
-        } else {
-            from[i] = 0.0 - TAU / 4.0
-        }
-        let angle = from[i] + share / 2.0
         let reach = if rings == 0.0 { 0.0 } else { radius * map.stars[i].depth.to_f64() / rings }
-        places.push(Place { x: centre.x + reach * std.f64.cos(angle), y: centre.y + reach * std.f64.sin(angle) })
+        places.push(Place { x: centre.x + reach * std.f64.cos(angles[i]), y: centre.y + reach * std.f64.sin(angles[i]) })
     }
     places
+}
+
+/// The direction the threads into star `i` pull it. When they cancel out, it follows the star that
+/// first reached it.
+priv fn wanted(map: atlas.Atlas, angles: Vec<f64>, x: f64, y: f64, i: u64) -> f64 {
+    if x * x + y * y > 0.0001 { return std.f64.atan2(y, x) }
+    if map.stars[i].arrival is .Some(arrival) { angles[arrival.from] } else { 0.0 - TAU / 4.0 }
+}
+
+/// Places one ring, keeping its stars in the order they are pulled to.
+priv fn spread(ring: Vec<Pull>, evenness: f64, mut angles: Vec<f64>) {
+    let order = ring.clone()
+    order.sort_by { a, b =>
+        let by_angle = (a.angle * ANGLE_STEPS).to_i64().cmp((b.angle * ANGLE_STEPS).to_i64())
+        if by_angle == .Equal { a.star.cmp(b.star) } else { by_angle }
+    }
+    let gap = TAU / order.len().to_f64()
+    let turn = 0.0
+    for k in 0..order.len() { turn += order[k].angle - gap * k.to_f64() }
+    turn = turn / order.len().to_f64()
+    for k in 0..order.len() {
+        let even = turn + gap * k.to_f64()
+        angles[order[k].star] = order[k].angle + (even - order[k].angle) * evenness
+    }
 }

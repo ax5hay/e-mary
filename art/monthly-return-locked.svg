@@ -25,18 +25,18 @@
 <circle cx="905" cy="360" r="184.0"/>
 <circle cx="905" cy="360" r="276.0"/>
 </g>
-<path fill="none" stroke="#e9c9c4" stroke-opacity=".26" stroke-width=".9" d="M905.0 360.0Q942.6 347.8 992.5 331.6M905.0 360.0Q881.7 392.0 850.9 434.4M905.0 360.0Q881.7 328.0 850.9 285.6M992.5 331.6Q989.1 283.8 1013.2 211.1M992.5 331.6Q1017.9 372.2 1080.0 416.9M850.9 434.4Q881.7 471.1 905.0 544.0M850.9 434.4Q806.5 416.5 730.0 416.9M850.9 285.6Q835.2 264.0 796.8 211.1M850.9 285.6Q806.5 352.4 730.0 416.9M1013.2 211.1Q1021.3 200.0 1067.2 136.7M1080.0 416.9Q1050.0 288.4 1067.2 136.7M905.0 544.0Q905.0 557.8 905.0 636.0M730.0 416.9Q829.8 503.1 905.0 636.0M796.8 211.1Q858.5 414.7 905.0 636.0"/>
+<path fill="none" stroke="#e9c9c4" stroke-opacity=".26" stroke-width=".9" d="M905.0 360.0Q870.7 379.8 825.3 406.0M905.0 360.0Q905.0 320.4 905.0 268.0M905.0 360.0Q939.3 379.8 984.7 406.0M825.3 406.0Q827.6 446.1 804.8 514.3M825.3 406.0Q791.7 383.9 721.3 369.6M905.0 268.0Q892.6 242.3 876.2 178.3M905.0 268.0Q973.5 280.9 1064.3 268.0M984.7 406.0Q1000.7 429.6 1048.0 475.8M984.7 406.0Q1007.8 340.2 1064.3 268.0M804.8 514.3Q759.1 485.7 666.0 498.0M721.3 369.6Q723.2 423.5 666.0 498.0M876.2 178.3Q995.4 222.5 1144.0 222.0M1064.3 268.0Q1076.3 261.1 1144.0 222.0M1048.0 475.8Q1069.3 350.5 1144.0 222.0"/>
 <circle class="far" style="animation-delay:-0.0s" cx="905.0" cy="360.0" r="4.2" fill="#f8ece2"/>
-<circle class="far" style="animation-delay:-3.5s" cx="992.5" cy="331.6" r="4.2" fill="#f8ece2"/>
-<circle class="far" style="animation-delay:-1.0s" cx="850.9" cy="434.4" r="4.2" fill="#f8ece2"/>
-<circle class="far" style="animation-delay:-4.5s" cx="850.9" cy="285.6" r="4.2" fill="#f8ece2"/>
-<circle class="far" style="animation-delay:-2.0s" cx="1013.2" cy="211.1" r="4.2" fill="#f8ece2"/>
-<circle class="far" style="animation-delay:-5.5s" cx="1080.0" cy="416.9" r="4.2" fill="#f8ece2"/>
-<circle class="far" style="animation-delay:-3.0s" cx="905.0" cy="544.0" r="4.2" fill="#f8ece2"/>
-<circle class="far" style="animation-delay:-0.5s" cx="730.0" cy="416.9" r="4.2" fill="#f8ece2"/>
-<circle class="far" style="animation-delay:-4.0s" cx="796.8" cy="211.1" r="4.2" fill="#f8ece2"/>
-<circle class="far" style="animation-delay:-1.5s" cx="1067.2" cy="136.7" r="4.2" fill="#f8ece2"/>
-<circle class="far" style="animation-delay:-5.0s" cx="905.0" cy="636.0" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-3.5s" cx="825.3" cy="406.0" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-1.0s" cx="905.0" cy="268.0" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-4.5s" cx="984.7" cy="406.0" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-2.0s" cx="804.8" cy="514.3" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-5.5s" cx="721.3" cy="369.6" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-3.0s" cx="876.2" cy="178.3" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-0.5s" cx="1064.3" cy="268.0" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-4.0s" cx="1048.0" cy="475.8" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-1.5s" cx="666.0" cy="498.0" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-5.0s" cx="1144.0" cy="222.0" r="4.2" fill="#f8ece2"/>
 <circle cx="905" cy="360" r="10.2" fill="none" stroke="#f8ece2" stroke-width="1.2"/>
 <text class="serif" xml:space="preserve" x="64.0" y="108.0" font-size="40.0" fill="#f8ece2">monthly-return-locked</text>
 <text class="serif" xml:space="preserve" x="64.0" y="153.2" font-size="18.0" fill="#c9b3ae">The same three clerks now take turns, because</text>

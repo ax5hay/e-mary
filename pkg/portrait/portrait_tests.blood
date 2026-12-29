@@ -27,6 +27,40 @@ test "every star has a place inside the glass, and the start is the centre" {
     assert inside
 }
 
+test "every full ring reaches all the way around, and no two stars share a place" {
+    let text = "mirror switches\n"
+    for i in 0u64..5 { text.push("dial d$i: a | b | c\n") }
+    for i in 0u64..5 {
+        text.push("move first-$i\nwhen d$i = a\nthen d$i = b\n")
+        text.push("move second-$i\nwhen d$i = b\nthen d$i = c\n")
+    }
+    let map = atlas.chart(mirror.read(text)?)
+    let places = lay_out(map, Place { x: 0.0, y: 0.0 }, 1.0)
+    let around = true
+    for depth in 1..map.depth() {
+        // Each ring is cut into quarters, and every quarter needs a star.
+        let quarters: Vec<bool> = Vec.filled(4, false)
+        for i in 0..places.len() {
+            if map.stars[i].depth != depth { continue }
+            let right = if places[i].x >= 0.0 { 1u64 } else { 0u64 }
+            let below = if places[i].y >= 0.0 { 2u64 } else { 0u64 }
+            quarters[right + below] = true
+        }
+        for full in quarters { if !full { around = false } }
+    }
+    assert places.len() == 243
+    assert around
+    let apart = true
+    for i in 0..places.len() {
+        for j in 0..i {
+            let dx = places[i].x - places[j].x
+            let dy = places[i].y - places[j].y
+            if dx * dx + dy * dy < 0.0001 { apart = false }
+        }
+    }
+    assert apart
+}
+
 test "words from a mirror cannot become markup" {
     let m = mirror.read(LAMP)?
     let picture = portrait.draw(m, atlas.chart(m))

@@ -8,6 +8,7 @@ Changes that matter to people who use E-Mary are written here. Versions follow [
 - `mary new` writes a starter mirror with a mistake in it for you to find.
 - `mary look` now gives a shortest path for every rule that can break, and not only for the nearest one.
 - `mary look` points out moves that can never happen, because they often mean that the mirror is mistaken.
+- Star maps are balanced. Each star is placed by every move that leads to it, so large maps fill the glass evenly instead of leaning to one side.
 - The JSON answer has two new fields, `omens` and `idle`. Everything that was there before keeps its meaning.
 
 ## 0.1.0
