@@ -1,0 +1,61 @@
+# Aida, Parity workspace: filing an ANC return.
+# Source: apps/parity-api/src/parity/parity.service.ts, createSubmission
+# Read at commit a1dbe7a of https://github.com/ax5hay/AIDA
+
+mirror monthly-return
+say Three clerks file returns for the same facility and month, one for the whole month and two for single days.
+
+dial monthly: idle | checked | saved | refused
+dial day-one: idle | checked | saved | refused
+dial day-two: idle | checked | saved | refused
+
+move monthly-finds-no-days
+  say The server looks for daily rows and finds none.
+  when monthly = idle and day-one != saved and day-two != saved
+  then monthly = checked
+
+move monthly-is-refused
+  say A daily row is already there, so the whole month is turned away.
+  when monthly = idle and (day-one = saved or day-two = saved)
+  then monthly = refused
+
+move monthly-saves
+  say The whole-month row is written without looking for daily rows again.
+  when monthly = checked
+  then monthly = saved
+
+move day-one-finds-no-month
+  say The server looks for a whole-month row and finds none.
+  when day-one = idle and monthly != saved
+  then day-one = checked
+
+move day-one-is-refused
+  say The whole month is already there, so the day is turned away.
+  when day-one = idle and monthly = saved
+  then day-one = refused
+
+move day-one-saves
+  say The daily row is written without looking for a whole-month row again.
+  when day-one = checked
+  then day-one = saved
+
+move day-two-finds-no-month
+  say The server looks for a whole-month row and finds none.
+  when day-two = idle and monthly != saved
+  then day-two = checked
+
+move day-two-is-refused
+  say The whole month is already there, so the day is turned away.
+  when day-two = idle and monthly = saved
+  then day-two = refused
+
+move day-two-saves
+  say The daily row is written without looking for a whole-month row again.
+  when day-two = checked
+  then day-two = saved
+
+rule never-mixed
+  say Monthly and daily rows for one facility and month cannot be mixed.
+  never monthly = saved and (day-one = saved or day-two = saved)
+
+end when (monthly = saved or monthly = refused) and (day-one = saved or day-one = refused) and (day-two = saved or day-two = refused)

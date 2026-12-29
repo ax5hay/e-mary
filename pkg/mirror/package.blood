@@ -1,0 +1,6 @@
+/// The mirror language: its words, its reader and the machine it describes.
+Package {
+    name: "mirror"
+    version: "0.1.0"
+    caps: []
+}

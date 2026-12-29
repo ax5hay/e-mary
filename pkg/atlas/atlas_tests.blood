@@ -1,0 +1,92 @@
+namespace atlas
+
+const DOOR: str = """
+    mirror door
+    dial leaf: closed | open
+    dial bolt: loose | shut
+    move open
+      when leaf = closed
+      then leaf = open
+    move lock
+      when bolt = loose
+      then bolt = shut
+    """
+
+/// The same mirror, told to Blood's own model checker.
+priv struct Referee { m: mirror.Mirror }
+
+impl verify.Model<u64, u64> for Referee {
+    fn init(r: Referee, mut out: Vec<u64>) { out.push(mirror.START) }
+    fn actions(r: Referee, state: u64, mut out: Vec<u64>) {
+        for by in 0..r.m.moves.len() {
+            if r.m.holds(r.m.moves[by].when, state) { out.push(by) }
+        }
+    }
+    fn step(r: Referee, state: u64, by: u64) -> Option<u64> { .Some(r.m.turn(r.m.moves[by], state)) }
+    fn check(r: Referee, state: u64, mut broken: Vec<verify.FailureId>) {
+        if r.m.broken_rule(state) is .Some(rule) {
+            broken.push(verify.FailureId.invariant("rule", .Custom(r.m.rules[rule].name.clone())))
+        }
+    }
+}
+
+/// A random mirror of three dials and a handful of moves, with one rule.
+priv fn random_mirror(mut tape: std.Tape) -> mirror.Mirror fails { mirror.Error } {
+    let text = "mirror random\ndial a: v0 | v1 | v2\ndial b: v0 | v1 | v2\ndial c: v0 | v1 | v2\n"
+    let names = ["a", "b", "c"]
+    for i in 0..tape.pick(6) + 1 {
+        text.push("move m$i\nwhen ${names[tape.pick(3)]} = v${tape.pick(3)}\nthen ${names[tape.pick(3)]} = v${tape.pick(3)}\n")
+    }
+    text.push("rule r\nnever a = v${tape.pick(3)} and b = v${tape.pick(3)} and c = v${tape.pick(3)}\n")
+    mirror.read(text)?
+}
+
+test "an atlas reaches every state once" {
+    let map = atlas.chart(mirror.read(DOOR)?)
+    assert map.stars.len() == 4 && map.edges.len() == 4
+    assert map.depth() == 2 && map.complete
+    assert map.verdict() == .Clear
+}
+
+test "the nearest broken state comes with its shortest path" {
+    let m = mirror.read("${DOOR}\nrule r\nnever leaf = open and bolt = shut\n")?
+    let map = atlas.chart(m)
+    assert map.verdict() is .Haunted(_)
+    if map.verdict() is .Haunted(star) {
+        assert map.path(star).len() == 3
+        assert map.stars[star].mark == .Broken(0)
+    }
+}
+
+test "a state with nowhere to go is stuck unless it is an end" {
+    let resting = mirror.read("${DOOR}\nend when leaf = open\n")?
+    let trapped = mirror.read("${DOOR}\nend when leaf = closed\n")?
+    assert atlas.chart(resting).verdict() == .Clear
+    let map = atlas.chart(trapped)
+    assert map.haunted_len() == 1 && map.stars[3].mark == .Stuck
+}
+
+test "a limit never passes for a proof" {
+    let map = atlas.chart(mirror.read(DOOR)?, 2)
+    assert map.stars.len() == 2 && !map.complete
+    assert map.verdict() == .Unfinished
+}
+
+test "Blood's model checker agrees on random mirrors" (seed: u64, mut tape: std.Tape) {
+    let m = random_mirror(mut tape)?
+    let map = atlas.chart(m)
+    let found = verify.spec<Referee, u64, u64>(Referee { m }).try_explore(.{ name: "referee" })
+    match map.verdict() {
+        .Haunted(star) => {
+            assert found.verdict is .Violated { .. }
+            if found.verdict is .Violated { witness: .Trace { steps, .. }, .. } {
+                assert steps.len() == map.path(star).len() - 1
+            }
+        }
+        .Clear => {
+            assert found.verdict is .Proved { .. }
+            assert found.space.states_len() == map.stars.len()
+        }
+        .Unfinished => assert false
+    }
+}

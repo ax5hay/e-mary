@@ -1,0 +1,127 @@
+/// A mirror is a small, finite description of one flow in a real system. It names the dials the
+/// system remembers, the moves that turn them, and the rules that must survive every order of moves.
+namespace mirror
+
+/// The most states a mirror may describe before counting them could overflow.
+priv const STATE_CEILING: u64 = 1_000_000_000_000
+
+/// One quantity the system remembers, and the short list of values it can hold.
+/// The first value is where the dial starts.
+pub struct Dial {
+    pub name: str
+    pub values: Vec<str>
+    pub stride: u64
+}
+
+/// One step of a condition, in postfix order: operands first, then the word that joins them.
+@derive(Copy, Eq)
+pub enum Term {
+    Is { dial: u64, value: u64 }
+    Not
+    And
+    Or
+}
+
+/// One dial turned to one value by a move.
+@derive(Copy, Eq)
+pub struct Turn {
+    pub dial: u64
+    pub value: u64
+}
+
+/// One thing that can happen: when it may, and which dials it turns.
+pub struct Move {
+    pub name: str
+    pub say: str = ""
+    pub when: Vec<Term> = []
+    pub then: Vec<Turn> = []
+}
+
+/// One promise. `broken` holds in exactly the states that break it.
+pub struct Rule {
+    pub name: str
+    pub say: str = ""
+    pub broken: Vec<Term> = []
+}
+
+/// A whole flow, ready to explore.
+pub struct Mirror {
+    pub name: str
+    pub say: str = ""
+    pub dials: Vec<Dial> = []
+    pub moves: Vec<Move> = []
+    pub rules: Vec<Rule> = []
+    /// Where the flow may rest. Empty when the mirror has no `end` line.
+    pub rest: Vec<Term> = []
+}
+
+/// The state every mirror starts in: each dial on its first value.
+///
+/// A state is one number. Each dial owns a digit of it, `Dial.stride` wide, so states are cheap to
+/// copy, compare and count.
+pub const START: u64 = 0
+
+/// The value `dial` shows in `state`, as an index into `Dial.values`.
+pub fn Dial.read(d: Dial, state: u64) -> u64 { state / d.stride % d.values.len() }
+
+/// The name of the value `dial` shows in `state`.
+pub fn Dial.show_value(d: Dial, state: u64) -> str { d.values[d.read(state)].clone() }
+
+/// How many states the dials could spell, reachable or not.
+pub fn Mirror.capacity(m: Mirror) -> u64 {
+    let total: u64 = 1
+    for d in m.dials { total *= d.values.len() }
+    total
+}
+
+/// Whether `condition` holds in `state`. An empty condition always holds.
+pub fn Mirror.holds(m: Mirror, condition: [Term], state: u64) -> bool {
+    if condition.len() == 0 { return true }
+    let stack: u64 = 0
+    for term in condition {
+        match term {
+            .Is { dial, value } => {
+                let hit: u64 = if m.dials[dial].read(state) == value { 1 } else { 0 }
+                stack = stack << 1 | hit
+            }
+            .Not => stack = stack ^ 1
+            .And => {
+                let top = stack & 1
+                stack = stack >> 1
+                if top == 0 { stack = stack >> 1 << 1 }
+            }
+            .Or => {
+                let top = stack & 1
+                stack = stack >> 1 | top
+            }
+        }
+    }
+    stack & 1 == 1
+}
+
+/// The state `step` leads to from `state`. Call it only when `step.when` holds.
+pub fn Mirror.turn(m: Mirror, step: Move, state: u64) -> u64 {
+    let next = state
+    for t in step.then {
+        let stride = m.dials[t.dial].stride
+        let now = m.dials[t.dial].read(next)
+        next = next - now * stride + t.value * stride
+    }
+    next
+}
+
+/// The index of the first rule `state` breaks.
+pub fn Mirror.broken_rule(m: Mirror, state: u64) -> Option<u64> {
+    for i in 0..m.rules.len() {
+        if m.holds(m.rules[i].broken, state) { return .Some(i) }
+    }
+    .None
+}
+
+/// The index of the move called `name`.
+pub fn Mirror.find_move(m: Mirror, name: str) -> Option<u64> {
+    for i in 0..m.moves.len() {
+        if m.moves[i].name == name { return .Some(i) }
+    }
+    .None
+}

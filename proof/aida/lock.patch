@@ -1,0 +1,86 @@
+diff --git a/apps/parity-api/src/parity/parity.service.ts b/apps/parity-api/src/parity/parity.service.ts
+index e335e2a..4ddf737 100644
+--- a/apps/parity-api/src/parity/parity.service.ts
++++ b/apps/parity-api/src/parity/parity.service.ts
+@@ -129,41 +129,47 @@ export class ParityService {
+       regionId: fac.regionId,
+     };
+ 
+-    const day = parsed.data.periodDay;
+-    if (day === 0) {
+-      const dailyConflict = await this.prisma.parityAncSubmission.findFirst({
+-        where: {
+-          facilityId: parsed.data.facilityId,
+-          periodYear: parsed.data.periodYear,
+-          periodMonth: parsed.data.periodMonth,
+-          periodDay: { gt: 0 },
+-        },
+-      });
+-      if (dailyConflict) {
+-        throw new BadRequestException(
+-          "This facility already has daily returns for this month. Remove daily rows before filing a whole-month return, or use daily entry only.",
+-        );
+-      }
+-    } else {
+-      const monthlyConflict = await this.prisma.parityAncSubmission.findFirst({
+-        where: {
+-          facilityId: parsed.data.facilityId,
+-          periodYear: parsed.data.periodYear,
+-          periodMonth: parsed.data.periodMonth,
+-          periodDay: 0,
+-        },
+-      });
+-      if (monthlyConflict) {
+-        throw new BadRequestException(
+-          "A whole-month return already exists for this facility and month. Use daily entry only for this month, or delete the monthly row first.",
+-        );
+-      }
+-    }
+-
+     try {
+-      const created = await this.prisma.parityAncSubmission.create({
+-        data: intPayload(parsed.data, denorm),
+-        include: submissionInclude,
++      const month = `${parsed.data.facilityId}:${parsed.data.periodYear}:${parsed.data.periodMonth}`;
++      const created = await this.prisma.$transaction(async (tx) => {
++        // Held until the transaction ends, so nobody can file for this month between the check and the save.
++        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${month}, 0))`;
++
++        const day = parsed.data.periodDay;
++        if (day === 0) {
++          const dailyConflict = await tx.parityAncSubmission.findFirst({
++            where: {
++              facilityId: parsed.data.facilityId,
++              periodYear: parsed.data.periodYear,
++              periodMonth: parsed.data.periodMonth,
++              periodDay: { gt: 0 },
++            },
++          });
++          if (dailyConflict) {
++            throw new BadRequestException(
++              "This facility already has daily returns for this month. Remove daily rows before filing a whole-month return, or use daily entry only.",
++            );
++          }
++        } else {
++          const monthlyConflict = await tx.parityAncSubmission.findFirst({
++            where: {
++              facilityId: parsed.data.facilityId,
++              periodYear: parsed.data.periodYear,
++              periodMonth: parsed.data.periodMonth,
++              periodDay: 0,
++            },
++          });
++          if (monthlyConflict) {
++            throw new BadRequestException(
++              "A whole-month return already exists for this facility and month. Use daily entry only for this month, or delete the monthly row first.",
++            );
++          }
++        }
++
++        return tx.parityAncSubmission.create({
++          data: intPayload(parsed.data, denorm),
++          include: submissionInclude,
++        });
+       });
+       const row = toRow(created);
+       return {

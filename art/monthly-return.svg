@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" role="img" aria-labelledby="title">
+<title id="title">Star map of monthly-return: a rule can break</title>
+<style>
+.serif{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+.way{stroke-dasharray:1;stroke-dashoffset:1;animation:way 7s ease-in-out infinite}
+.omen{animation:omen 7s ease-in-out infinite}
+.far{animation:far 6s ease-in-out infinite alternate}
+@keyframes way{0%,8%{stroke-dashoffset:1}48%,92%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes omen{0%,42%{opacity:.35}52%,92%{opacity:1}100%{opacity:.35}}
+@keyframes far{from{opacity:.55}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.way,.omen,.far{animation:none;stroke-dashoffset:0;opacity:1}}
+</style>
+<defs>
+<radialGradient id="glass"><stop offset="0" stop-color="#5d0f1c"/><stop offset=".72" stop-color="#170a10"/><stop offset="1" stop-color="#0c0609"/></radialGradient>
+<linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6e9dc"/><stop offset=".35" stop-color="#c9384a"/><stop offset=".7" stop-color="#3a1a22"/><stop offset="1" stop-color="#c9384a"/></linearGradient>
+<filter id="halo" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="6"/></filter>
+</defs>
+<rect width="1280" height="720" rx="20" fill="#0a0507"/>
+<circle cx="905" cy="360" r="318.0" fill="url(#glass)"/>
+<circle cx="905" cy="360" r="318.0" fill="none" stroke="url(#rim)" stroke-width="2.5"/>
+<circle cx="905" cy="360" r="327.0" fill="none" stroke="url(#rim)" stroke-width=".75" opacity=".6"/>
+<g fill="none" stroke="#f6e9dc" stroke-opacity=".07">
+<circle cx="905" cy="360" r="46.0"/>
+<circle cx="905" cy="360" r="92.0"/>
+<circle cx="905" cy="360" r="138.0"/>
+<circle cx="905" cy="360" r="184.0"/>
+<circle cx="905" cy="360" r="230.0"/>
+<circle cx="905" cy="360" r="276.0"/>
+</g>
+<path fill="none" stroke="#e9c9c4" stroke-opacity=".26" stroke-width=".9" d="M905.0 360.0Q919.7 373.2 939.2 390.8M905.0 360.0Q887.9 350.1 865.2 337.0M905.0 360.0Q900.9 340.7 895.4 315.0M939.2 390.8Q935.8 337.1 942.4 276.0M939.2 390.8Q954.0 393.0 984.7 406.0M939.2 390.8Q890.3 399.7 836.6 421.6M865.2 337.0Q922.1 369.9 984.7 406.0M865.2 337.0Q850.2 337.9 817.5 331.6M865.2 337.0Q864.6 318.1 850.9 285.6M895.4 315.0Q871.5 367.1 836.6 421.6M895.4 315.0Q877.6 308.6 850.9 285.6M895.4 315.0Q892.7 302.0 885.9 270.0M942.4 276.0Q933.4 265.8 933.7 225.0M942.4 276.0Q956.0 275.9 986.1 248.4M984.7 406.0Q995.7 361.4 1036.2 317.4M984.7 406.0Q990.6 409.5 1024.5 429.0M984.7 406.0Q951.6 437.8 933.7 495.0M836.6 421.6Q840.7 434.5 823.9 471.6M836.6 421.6Q887.9 444.5 933.7 495.0M836.6 421.6Q819.2 404.8 773.8 402.6M817.5 331.6Q808.4 341.6 767.8 345.6M817.5 331.6Q816.0 318.1 785.5 291.0M850.9 285.6Q894.1 386.0 933.7 495.0M850.9 285.6Q830.4 298.3 785.5 291.0M850.9 285.6Q846.9 280.0 823.9 248.4M885.9 270.0Q884.4 263.3 876.3 225.0M885.9 270.0Q861.9 273.3 823.9 248.4M933.7 225.0Q933.8 224.6 943.3 180.0M986.1 248.4Q956.3 234.6 943.3 180.0M1036.2 317.4Q1030.0 302.1 1064.3 268.0M1036.2 317.4Q1040.1 333.4 1088.0 340.8M1024.5 429.0Q1024.9 350.1 1064.3 268.0M1024.5 429.0Q1024.9 429.2 1064.3 452.0M933.7 495.0Q949.5 490.3 979.8 528.1M933.7 495.0Q985.9 457.6 1064.3 452.0M933.7 495.0Q917.3 497.2 905.0 544.0M823.9 471.6Q837.9 480.3 830.2 528.1M823.9 471.6Q811.3 460.9 768.3 483.1M773.8 402.6Q789.8 431.3 768.3 483.1M773.8 402.6Q848.6 457.5 905.0 544.0M767.8 345.6Q767.3 345.5 722.0 340.8M785.5 291.0Q774.9 322.1 722.0 340.8M785.5 291.0Q785.1 290.8 745.7 268.0M823.9 248.4Q823.6 248.0 796.8 211.1M823.9 248.4Q801.6 272.4 745.7 268.0M876.3 225.0Q846.2 237.9 796.8 211.1M1064.3 268.0Q1059.2 271.0 1104.2 245.0M1088.0 340.8Q1069.3 302.3 1104.2 245.0M1064.3 452.0Q1067.6 430.1 1123.7 431.1M1064.3 452.0Q1047.0 465.7 1075.9 513.9M979.8 528.1Q1031.2 462.8 1123.7 431.1M979.8 528.1Q977.4 522.6 998.5 570.1M905.0 544.0Q945.2 529.5 998.5 570.1M905.0 544.0Q978.5 505.3 1075.9 513.9M830.2 528.1Q832.6 522.6 811.5 570.1M768.3 483.1Q806.0 503.3 811.5 570.1M722.0 340.8Q728.0 341.4 676.3 336.0M745.7 268.0Q738.1 310.1 676.3 336.0M796.8 211.1Q760.1 285.7 676.3 336.0M1123.7 431.1Q1111.9 427.2 1167.5 445.3M1075.9 513.9Q1091.4 462.9 1167.5 445.3M998.5 570.1Q1058.1 487.0 1167.5 445.3"/>
+<circle class="far" style="animation-delay:-0.0s" cx="905.0" cy="360.0" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-3.5s" cx="939.2" cy="390.8" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-1.0s" cx="865.2" cy="337.0" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-4.5s" cx="895.4" cy="315.0" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-2.0s" cx="942.4" cy="276.0" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-5.5s" cx="984.7" cy="406.0" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-3.0s" cx="836.6" cy="421.6" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-0.5s" cx="817.5" cy="331.6" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-4.0s" cx="850.9" cy="285.6" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-1.5s" cx="885.9" cy="270.0" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-5.0s" cx="933.7" cy="225.0" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-2.5s" cx="986.1" cy="248.4" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-0.0s" cx="1036.2" cy="317.4" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-3.5s" cx="1024.5" cy="429.0" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-1.0s" cx="933.7" cy="495.0" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-4.5s" cx="823.9" cy="471.6" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-2.0s" cx="773.8" cy="402.6" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-5.5s" cx="767.8" cy="345.6" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-3.0s" cx="785.5" cy="291.0" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-0.5s" cx="823.9" cy="248.4" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-4.0s" cx="876.3" cy="225.0" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-1.5s" cx="943.3" cy="180.0" r="4.2" fill="#f8ece2"/>
+<circle cx="1064.3" cy="268.0" r="10.1" fill="#ff3b52" opacity=".55" filter="url(#halo)"/>
+<circle cx="1064.3" cy="268.0" r="4.8" fill="#ff5468"/>
+<circle class="far" style="animation-delay:-2.5s" cx="1088.0" cy="340.8" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-0.0s" cx="1064.3" cy="452.0" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-3.5s" cx="979.8" cy="528.1" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-1.0s" cx="905.0" cy="544.0" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-4.5s" cx="830.2" cy="528.1" r="4.2" fill="#f8ece2"/>
+<circle cx="768.3" cy="483.1" r="10.1" fill="#ff3b52" opacity=".55" filter="url(#halo)"/>
+<circle cx="768.3" cy="483.1" r="4.8" fill="#ff5468"/>
+<circle class="far" style="animation-delay:-5.5s" cx="722.0" cy="340.8" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-3.0s" cx="745.7" cy="268.0" r="4.2" fill="#f8ece2"/>
+<circle class="far" style="animation-delay:-0.5s" cx="796.8" cy="211.1" r="4.2" fill="#f8ece2"/>
+<circle cx="1104.2" cy="245.0" r="10.1" fill="#ff3b52" opacity=".55" filter="url(#halo)"/>
+<circle cx="1104.2" cy="245.0" r="4.8" fill="#ff5468"/>
+<circle cx="1123.7" cy="431.1" r="10.1" fill="#ff3b52" opacity=".55" filter="url(#halo)"/>
+<circle cx="1123.7" cy="431.1" r="4.8" fill="#ff5468"/>
+<circle class="far" style="animation-delay:-5.0s" cx="1075.9" cy="513.9" r="4.2" fill="#f8ece2"/>
+<circle cx="998.5" cy="570.1" r="10.1" fill="#ff3b52" opacity=".55" filter="url(#halo)"/>
+<circle cx="998.5" cy="570.1" r="4.8" fill="#ff5468"/>
+<circle cx="811.5" cy="570.1" r="10.1" fill="#ff3b52" opacity=".55" filter="url(#halo)"/>
+<circle cx="811.5" cy="570.1" r="4.8" fill="#ff5468"/>
+<circle class="far" style="animation-delay:-3.5s" cx="676.3" cy="336.0" r="4.2" fill="#f8ece2"/>
+<circle cx="1167.5" cy="445.3" r="10.1" fill="#ff3b52" opacity=".55" filter="url(#halo)"/>
+<circle cx="1167.5" cy="445.3" r="4.8" fill="#ff5468"/>
+<circle cx="905" cy="360" r="10.2" fill="none" stroke="#f8ece2" stroke-width="1.2"/>
+<path fill="none" stroke="#ff3b52" stroke-opacity=".3" stroke-width="2" d="M905.0 360.0Q919.7 373.2 939.2 390.8Q954.0 393.0 984.7 406.0Q995.7 361.4 1036.2 317.4Q1030.0 302.1 1064.3 268.0"/>
+<path class="way" pathLength="1" fill="none" stroke="#ff6b7c" stroke-width="3.2" stroke-linecap="round" d="M905.0 360.0Q919.7 373.2 939.2 390.8Q954.0 393.0 984.7 406.0Q995.7 361.4 1036.2 317.4Q1030.0 302.1 1064.3 268.0"/>
+<g class="omen"><circle cx="1064.3" cy="268.0" r="20" fill="#ff3b52" opacity=".6" filter="url(#halo)"/><circle cx="1064.3" cy="268.0" r="7" fill="#fff1ee"/><circle cx="1064.3" cy="268.0" r="14" fill="none" stroke="#ff6b7c" stroke-width="1.5"/></g>
+<text class="serif" xml:space="preserve" x="64.0" y="108.0" font-size="40.0" fill="#f8ece2">monthly-return</text>
+<text class="serif" xml:space="preserve" x="64.0" y="153.2" font-size="18.0" fill="#c9b3ae">Three clerks file returns for the same facility</text>
+<text class="serif" xml:space="preserve" x="64.0" y="178.4" font-size="18.0" fill="#c9b3ae">and month, one for the whole month and two for</text>
+<text class="serif" xml:space="preserve" x="64.0" y="203.6" font-size="18.0" fill="#c9b3ae">single days.</text>
+<text class="serif" xml:space="preserve" x="64.0" y="261.6" font-size="25.0" fill="#ff6b7c">Breaks never-mixed</text>
+<text class="mono" xml:space="preserve" x="64.0" y="301.6" font-size="14.0" fill="#ff6b7c">1</text>
+<text class="mono" xml:space="preserve" x="96.0" y="301.6" font-size="14.0" fill="#f8ece2">monthly-finds-no-days</text>
+<text class="serif" xml:space="preserve" x="96.0" y="319.6" font-size="15.0" fill="#a98f8b">The server looks for daily rows and finds none.</text>
+<text class="mono" xml:space="preserve" x="64.0" y="350.6" font-size="14.0" fill="#ff6b7c">2</text>
+<text class="mono" xml:space="preserve" x="96.0" y="350.6" font-size="14.0" fill="#f8ece2">day-one-finds-no-month</text>
+<text class="serif" xml:space="preserve" x="96.0" y="368.6" font-size="15.0" fill="#a98f8b">The server looks for a whole-month row and finds none.</text>
+<text class="mono" xml:space="preserve" x="64.0" y="399.6" font-size="14.0" fill="#ff6b7c">3</text>
+<text class="mono" xml:space="preserve" x="96.0" y="399.6" font-size="14.0" fill="#f8ece2">monthly-saves</text>
+<text class="serif" xml:space="preserve" x="96.0" y="417.6" font-size="15.0" fill="#a98f8b">The whole-month row is written without looking for</text>
+<text class="serif" xml:space="preserve" x="96.0" y="438.6" font-size="15.0" fill="#a98f8b">daily rows again.</text>
+<text class="mono" xml:space="preserve" x="64.0" y="469.6" font-size="14.0" fill="#ff6b7c">4</text>
+<text class="mono" xml:space="preserve" x="96.0" y="469.6" font-size="14.0" fill="#f8ece2">day-one-saves</text>
+<text class="serif" xml:space="preserve" x="96.0" y="487.6" font-size="15.0" fill="#a98f8b">The daily row is written without looking for a</text>
+<text class="serif" xml:space="preserve" x="96.0" y="508.6" font-size="15.0" fill="#a98f8b">whole-month row again.</text>
+<text class="serif" xml:space="preserve" x="64.0" y="636.0" font-size="15.0" fill="#a98f8b">Every star is a state, and every ring is one move farther from the start.</text>
+<text class="mono" xml:space="preserve" x="64.0" y="664.0" font-size="14.0" fill="#a98f8b">39 states   62 moves   7 broken</text>
+</svg>

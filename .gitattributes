@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.blood linguist-language=Rust
+*.mirror linguist-language=Text
+art/*.svg linguist-generated
+package.lock linguist-generated
+package-lock.json linguist-generated

@@ -1,0 +1,7 @@
+/// The echo: what a real program did, held up to its mirror.
+Package {
+    name: "echo"
+    version: "0.1.0"
+    caps: []
+    deps: [Dep { name: "mirror" }]
+}

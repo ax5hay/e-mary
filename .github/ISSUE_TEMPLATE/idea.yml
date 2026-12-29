@@ -1,0 +1,11 @@
+name: An idea
+description: Suggest something E-Mary could do.
+labels: [idea]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What were you trying to do?
+      description: The situation you were in helps more than a finished design.
+    validations:
+      required: true

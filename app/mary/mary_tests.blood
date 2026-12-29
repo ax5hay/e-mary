@@ -1,0 +1,74 @@
+namespace mary
+
+const DOOR: str = "mirror door\ndial leaf: closed | open\ndial bolt: loose | shut\nmove open\nwhen leaf = closed\nthen leaf = open\nmove lock\nwhen bolt = loose\nthen bolt = shut\n"
+
+/// What one command answered: its exit code, then what it printed.
+priv struct Answer { code: u8, out: str, err: str }
+
+priv fn ask(args: Vec<str>) -> Answer needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Stdio.CaptureControl } fails { std.sys.IoError, std.Malformed } {
+    std.sys.write_text("door.mirror", DOOR)?
+    std.sys.write_text("haunted.mirror", "${DOOR}rule r\nnever leaf = open and bolt = shut\n")?
+    std.sys.write_text("typo.mirror", "mirror t\ndial a: x | y\nmove m\nthen b = x\n")?
+    std.sys.write_text("good.echo", "open\n")?
+    std.sys.write_text("bad.echo", "open\nopen\n")?
+    let code = mary.run(args)
+    Answer { code, out: std.sys.Stdio.Capture.stdout_text()?, err: std.sys.Stdio.Capture.stderr_text()? }
+}
+
+test "look answers clear with exit code 0" {
+    provide { std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture } {
+        let a = ask(["look", "door.mirror"])?
+        assert a.code == EXIT_CLEAR
+        assert a.out.contains("clear") && a.out.contains("4 states")
+    }
+}
+
+test "look answers a broken rule with its path and exit code 1" {
+    provide { std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture } {
+        let a = ask(["look", "--json", "haunted.mirror"])?
+        assert a.code == EXIT_HAUNTED
+        assert a.out.contains("\"verdict\":\"haunted\"") && a.out.contains("\"path\":[\"open\",\"lock\"]")
+    }
+}
+
+test "an unfinished walk is never a success" {
+    provide { std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture } {
+        let a = ask(["look", "--limit", "2", "door.mirror"])?
+        assert a.code == EXIT_REFUSED && a.out.contains("unfinished")
+    }
+}
+
+test "a mistake in a mirror is reported at its line and column" {
+    provide { std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture } {
+        let a = ask(["look", "typo.mirror"])?
+        assert a.code == EXIT_REFUSED
+        assert a.err.contains("typo.mirror:4:6: there is no dial called `b`")
+    }
+}
+
+test "draw writes the same SVG every time" {
+    provide { std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture } {
+        let a = ask(["draw", "haunted.mirror", "-o", "map.svg"])?
+        assert a.code == EXIT_CLEAR
+        let first = std.sys.Fs.read_text("map.svg")?
+        assert mary.run(["draw", "haunted.mirror", "-o", "map.svg"]) == EXIT_CLEAR
+        assert first.starts_with("<svg ") && first == std.sys.Fs.read_text("map.svg")?
+    }
+}
+
+test "echo tells a faithful recording from one that strays" {
+    provide { std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture } {
+        assert ask(["echo", "door.mirror", "good.echo"])?.code == EXIT_CLEAR
+        let a = ask(["echo", "door.mirror", "bad.echo"])?
+        assert a.code == EXIT_HAUNTED && a.out.contains("Line 2")
+    }
+}
+
+test "unknown commands and options are refused" {
+    provide { std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture } {
+        assert ask(["summon"])?.code == EXIT_REFUSED
+        assert ask(["look", "--loud"])?.code == EXIT_REFUSED
+        assert ask(["look"])?.code == EXIT_REFUSED
+        assert ask([])?.code == EXIT_CLEAR
+    }
+}

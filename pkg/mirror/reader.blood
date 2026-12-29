@@ -1,0 +1,318 @@
+/// Reads the text of a `.mirror` file, one line at a time.
+namespace mirror
+
+/// The longest condition a line may hold, so evaluation fits one machine word.
+priv const TERM_LIMIT: u64 = 32
+
+/// What is wrong with a mirror, where, and what to do about it.
+pub struct Error {
+    pub line: u64
+    pub column: u64
+    pub message: str
+    pub help: str
+}
+
+/// One name or symbol, and the column it starts at.
+priv struct Word {
+    text: str
+    column: u64
+}
+
+/// The words of one line, read from left to right.
+priv struct Reader {
+    words: Vec<Word>
+    at: u64 = 0
+    line: u64
+    width: u64
+    terms: u64 = 0
+}
+
+/// Which block the indented lines belong to.
+@derive(Copy, Eq)
+priv enum Block { Head, Dial, Move, Rule, End }
+
+/// Reads a whole mirror.
+pub fn read(text: str) -> Mirror fails { Error } {
+    let m = Mirror { name: "" }
+    let block: Block = .Head
+    let opened: u64 = 1
+    let number: u64 = 0
+    for raw in text.lines() {
+        number += 1
+        let said = said_text(raw)
+        if said is .Some(words) {
+            read_say(mut m, block, words, number)?
+            continue
+        }
+        let r = Reader { words: split_words(raw, number)?, line: number, width: raw.len() }
+        if r.words.len() == 0 { continue }
+        let head = r.words[0].text.clone()
+        r.at = 1
+        if m.name.len() == 0 && head != "mirror" {
+            fail Error { line: number, column: 1, message: "a mirror starts with its name", help: "write `mirror your-flow` on the first line" }
+        }
+        if head is "mirror" | "dial" | "move" | "rule" | "end" {
+            finish(m, block, opened)?
+            opened = number
+        }
+        match head {
+            "mirror" => { read_name(mut m, mut r)?; block = .Head }
+            "dial" => { read_dial(mut m, mut r)?; block = .Dial }
+            "move" => { read_move(mut m, mut r)?; block = .Move }
+            "rule" => { read_rule(mut m, mut r)?; block = .Rule }
+            "when" => read_when(mut m, block, mut r)?
+            "then" => read_then(mut m, block, mut r)?
+            "never" | "always" => read_promise(mut m, block, head == "always", mut r)?
+            "end" => { read_end(mut m, mut r)?; block = .End }
+            _ => fail Error {
+                line: number
+                column: r.words[0].column
+                message: "`$head` does not start a line"
+                help: "lines start with mirror, say, dial, move, when, then, rule, never, always or end"
+            }
+        }
+        r.expect_done()?
+    }
+    finish(m, block, opened)?
+    if m.name.len() == 0 { fail Error { line: 1, column: 1, message: "this mirror is empty", help: "write `mirror your-flow` on the first line" } }
+    if m.moves.len() == 0 { fail Error { line: number, column: 1, message: "nothing can happen in this mirror", help: "add a `move` with a `then` line" } }
+    m
+}
+
+/// The text after `say`, when the line is one.
+priv fn said_text(raw: str) -> Option<str> {
+    let line = raw.trim()
+    if line.starts_with("say ") { .Some(line[4..].trim()) } else { .None }
+}
+
+priv fn read_say(mut m: Mirror, block: Block, words: str, line: u64) fails { Error } {
+    match block {
+        .Head => m.say = words.clone()
+        .Move => { let last = m.moves.len() - 1; m.moves[last].say = words.clone() }
+        .Rule => { let last = m.rules.len() - 1; m.rules[last].say = words.clone() }
+        .Dial | .End => fail Error { line, column: 1, message: "`say` has nothing to describe here", help: "put it under a mirror, a move or a rule" }
+    }
+}
+
+/// Refuses to leave a move or a rule half written.
+priv fn finish(m: Mirror, block: Block, line: u64) fails { Error } {
+    if block == .Move && m.moves[m.moves.len() - 1].then.len() == 0 {
+        fail Error { line, column: 1, message: "this move changes nothing", help: "add a `then` line below it" }
+    }
+    if block == .Rule && m.rules[m.rules.len() - 1].broken.len() == 0 {
+        fail Error { line, column: 1, message: "this rule promises nothing", help: "add a `never` or an `always` line below it" }
+    }
+}
+
+priv fn read_name(mut m: Mirror, mut r: Reader) fails { Error } {
+    if m.name.len() > 0 { fail r.error_here("a file holds one mirror", "move this one to its own file") }
+    m.name = r.name("a name for the mirror")?
+}
+
+priv fn read_dial(mut m: Mirror, mut r: Reader) fails { Error } {
+    let name = r.name("a name for the dial")?
+    for d in m.dials {
+        if d.name == name { fail r.error_back("the dial `$name` is already here", "give each dial its own name") }
+    }
+    r.symbol(":")?
+    let values: Vec<str> = []
+    while true {
+        let value = r.name("a value")?
+        for v in values {
+            if v == value { fail r.error_back("`$value` is already on this dial", "list each value once") }
+        }
+        values.push(value)
+        if !r.take("|") { break }
+    }
+    if values.len() < 2 { fail r.error_here("a dial needs somewhere to turn", "list two or more values, separated by `|`") }
+    let stride = m.capacity()
+    if stride > STATE_CEILING / values.len() {
+        fail r.error_back("this mirror is too large to explore", "leave out what the rules do not mention")
+    }
+    m.dials.push(Dial { name, values, stride })
+}
+
+priv fn read_move(mut m: Mirror, mut r: Reader) fails { Error } {
+    let name = r.name("a name for the move")?
+    if m.find_move(name) is .Some(_) { fail r.error_back("the move `$name` is already here", "give each move its own name") }
+    m.moves.push(Move { name })
+}
+
+priv fn read_rule(mut m: Mirror, mut r: Reader) fails { Error } {
+    let name = r.name("a name for the rule")?
+    for rule in m.rules {
+        if rule.name == name { fail r.error_back("the rule `$name` is already here", "give each rule its own name") }
+    }
+    m.rules.push(Rule { name })
+}
+
+priv fn read_when(mut m: Mirror, block: Block, mut r: Reader) fails { Error } {
+    if block != .Move { fail r.error_back("`when` belongs to a move", "write a `move` line above it") }
+    let last = m.moves.len() - 1
+    if m.moves[last].when.len() > 0 { fail r.error_back("this move already has a `when`", "join the two with `and`") }
+    m.moves[last].when = read_condition(m, mut r)?
+}
+
+priv fn read_then(mut m: Mirror, block: Block, mut r: Reader) fails { Error } {
+    if block != .Move { fail r.error_back("`then` belongs to a move", "write a `move` line above it") }
+    let turns: Vec<Turn> = []
+    while true {
+        let dial = r.dial(m)?
+        r.symbol("=")?
+        let value = r.value(m, dial)?
+        for t in turns {
+            if t.dial == dial { fail r.error_back("this move turns `${m.dials[dial].name}` twice", "keep the turn you mean") }
+        }
+        turns.push(Turn { dial, value })
+        if !r.take("and") { break }
+    }
+    let last = m.moves.len() - 1
+    if m.moves[last].then.len() > 0 { fail r.error_back("this move already has a `then`", "join the two with `and`") }
+    m.moves[last].then = move turns
+}
+
+priv fn read_promise(mut m: Mirror, block: Block, always: bool, mut r: Reader) fails { Error } {
+    if block != .Rule { fail r.error_back("a promise belongs to a rule", "write a `rule` line above it") }
+    let last = m.rules.len() - 1
+    if m.rules[last].broken.len() > 0 { fail r.error_back("this rule already makes a promise", "start another `rule`") }
+    let condition = read_condition(m, mut r)?
+    if always { condition.push(.Not) }
+    m.rules[last].broken = move condition
+}
+
+priv fn read_end(mut m: Mirror, mut r: Reader) fails { Error } {
+    if m.rest.len() > 0 { fail r.error_back("this mirror already has an `end`", "join the two with `or`") }
+    r.symbol("when")?
+    m.rest = read_condition(m, mut r)?
+}
+
+priv fn read_condition(m: Mirror, mut r: Reader) -> Vec<Term> fails { Error } {
+    let out: Vec<Term> = []
+    read_either(m, mut r, mut out)?
+    out
+}
+
+/// `a or b or c`
+priv fn read_either(m: Mirror, mut r: Reader, mut out: Vec<Term>) fails { Error } {
+    read_both(m, mut r, mut out)?
+    while r.take("or") {
+        read_both(m, mut r, mut out)?
+        out.push(.Or)
+    }
+}
+
+/// `a and b and c`, which binds tighter than `or`
+priv fn read_both(m: Mirror, mut r: Reader, mut out: Vec<Term>) fails { Error } {
+    read_term(m, mut r, mut out)?
+    while r.take("and") {
+        read_term(m, mut r, mut out)?
+        out.push(.And)
+    }
+}
+
+/// `not a`, `(a)`, `dial = value` or `dial != value`
+priv fn read_term(m: Mirror, mut r: Reader, mut out: Vec<Term>) fails { Error } {
+    r.terms += 1
+    if r.terms > TERM_LIMIT { fail r.error_here("this condition is too long", "keep it to $TERM_LIMIT parts") }
+    if r.take("not") {
+        read_term(m, mut r, mut out)?
+        out.push(.Not)
+        return
+    }
+    if r.take("(") {
+        read_either(m, mut r, mut out)?
+        r.symbol(")")?
+        return
+    }
+    let dial = r.dial(m)?
+    let differs = r.take("!=")
+    if !differs { r.symbol("=")? }
+    let value = r.value(m, dial)?
+    out.push(.Is { dial, value })
+    if differs { out.push(.Not) }
+}
+
+priv fn Reader.peek(r: Reader) -> str {
+    if r.at < r.words.len() { r.words[r.at].text.clone() } else { "" }
+}
+
+priv fn Reader.take(mut r: Reader, text: str) -> bool {
+    if r.peek() != text { return false }
+    r.at += 1
+    true
+}
+
+priv fn Reader.symbol(mut r: Reader, text: str) fails { Error } {
+    if !r.take(text) { fail r.error_here("expected `$text`", "put `$text` here") }
+}
+
+priv fn Reader.name(mut r: Reader, what: str) -> str fails { Error } {
+    let text = r.peek()
+    if text.len() == 0 || !is_name_byte(text.byte(0)) {
+        fail r.error_here("expected $what", "names use small letters, digits and hyphens")
+    }
+    r.at += 1
+    text
+}
+
+priv fn Reader.dial(mut r: Reader, m: Mirror) -> u64 fails { Error } {
+    let name = r.name("a dial")?
+    for i in 0..m.dials.len() {
+        if m.dials[i].name == name { return i }
+    }
+    let known = std.text.join([d.name.clone() for d in m.dials], ", ")
+    fail r.error_back("there is no dial called `$name`", if known.len() == 0 { "add a `dial` line above" } else { "the dials here are $known" })
+}
+
+priv fn Reader.value(mut r: Reader, m: Mirror, dial: u64) -> u64 fails { Error } {
+    let name = r.name("a value")?
+    for i in 0..m.dials[dial].values.len() {
+        if m.dials[dial].values[i] == name { return i }
+    }
+    let known = std.text.join(m.dials[dial].values, ", ")
+    fail r.error_back("`${m.dials[dial].name}` never shows `$name`", "it shows $known")
+}
+
+priv fn Reader.expect_done(r: Reader) fails { Error } {
+    if r.at < r.words.len() { fail r.error_here("`${r.peek()}` is left over", "remove it, or start a new line") }
+}
+
+/// An error at the next word.
+priv fn Reader.error_here(r: Reader, message: str, help: str) -> Error {
+    let column = if r.at < r.words.len() { r.words[r.at].column } else { r.width + 1 }
+    Error { line: r.line, column, message: message.clone(), help: help.clone() }
+}
+
+/// An error at the word just read.
+priv fn Reader.error_back(r: Reader, message: str, help: str) -> Error {
+    Error { line: r.line, column: r.words[r.at - 1].column, message: message.clone(), help: help.clone() }
+}
+
+priv fn is_name_byte(c: u8) -> bool {
+    c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-'
+}
+
+priv fn split_words(line: str, number: u64) -> Vec<Word> fails { Error } {
+    let words: Vec<Word> = []
+    let at: u64 = 0
+    while at < line.len() {
+        let c = line.byte(at)
+        let from = at
+        if c == '#' { break }
+        if c == ' ' || c == '\t' || c == '\r' {
+            at += 1
+            continue
+        }
+        if is_name_byte(c) {
+            while at < line.len() && is_name_byte(line.byte(at)) { at += 1 }
+        } else if c == '!' && at + 1 < line.len() && line.byte(at + 1) == '=' {
+            at += 2
+        } else if c == ':' || c == '|' || c == '=' || c == '(' || c == ')' {
+            at += 1
+        } else {
+            fail Error { line: number, column: at + 1, message: "this character has no meaning here", help: "names use small letters, digits and hyphens" }
+        }
+        words.push(Word { text: line[from..at].clone(), column: from + 1 })
+    }
+    words
+}

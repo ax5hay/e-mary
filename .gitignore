@@ -1,0 +1,14 @@
+# Built by Blood
+/.blood/
+/out/
+
+# The Aida proof
+node_modules/
+
+# Never publish these
+.env*
+*.log
+.DS_Store
+.claude/
+.playwright-mcp/
+CLAUDE.local.md

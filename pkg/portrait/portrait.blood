@@ -1,0 +1,196 @@
+/// Draws an atlas as one self-contained SVG: the story on the left, the mirror on the right.
+namespace portrait
+
+priv const WIDTH: f64 = 1280.0
+priv const HEIGHT: f64 = 720.0
+priv const CENTRE: Place = Place { x: 905.0, y: 360.0 }
+priv const GLASS: f64 = 318.0
+priv const REACH: f64 = 276.0
+priv const MARGIN: f64 = 64.0
+
+/// How many steps of the shortest path fit beside the map.
+priv const STEP_LIMIT: u64 = 6
+
+/// The most stars a portrait draws, so the file stays small enough for a web page.
+pub const STAR_LIMIT: u64 = 2_000
+
+priv const STYLE: str = """
+    <style>
+    .serif{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif}
+    .mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+    .way{stroke-dasharray:1;stroke-dashoffset:1;animation:way 7s ease-in-out infinite}
+    .omen{animation:omen 7s ease-in-out infinite}
+    .far{animation:far 6s ease-in-out infinite alternate}
+    @keyframes way{0%,8%{stroke-dashoffset:1}48%,92%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+    @keyframes omen{0%,42%{opacity:.35}52%,92%{opacity:1}100%{opacity:.35}}
+    @keyframes far{from{opacity:.55}to{opacity:1}}
+    @media (prefers-reduced-motion:reduce){.way,.omen,.far{animation:none;stroke-dashoffset:0;opacity:1}}
+    </style>
+    """
+
+/// The whole portrait of `m`, as SVG text.
+pub fn draw(m: mirror.Mirror, map: atlas.Atlas) -> str {
+    let places = lay_out(map, CENTRE, REACH)
+    let verdict = map.verdict()
+    let path = if verdict is .Haunted(star) { map.path(star) } else { [] }
+    let out = ""
+    push_frame(mut out, m, verdict)
+    push_rings(mut out, map.depth())
+    push_edges(mut out, map, places)
+    push_stars(mut out, map, places)
+    push_path(mut out, path, places)
+    push_story(mut out, m, map, path)
+    out.push("</svg>\n")
+    out
+}
+
+priv fn push_frame(mut out: str, m: mirror.Mirror, verdict: atlas.Verdict) {
+    let haunted = verdict is .Haunted(_)
+    let glow = if haunted { "#5d0f1c" } else { "#22344a" }
+    let rim = if haunted { "#c9384a" } else { "#b9c7d6" }
+    let summary = if haunted { "a rule can break" } else { "every rule holds" }
+    out.push("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1280 720\" role=\"img\" aria-labelledby=\"title\">\n")
+    out.push("<title id=\"title\">Star map of ${m.name}: $summary</title>\n")
+    out.push(STYLE)
+    out.push("\n<defs>\n<radialGradient id=\"glass\"><stop offset=\"0\" stop-color=\"$glow\"/><stop offset=\".72\" stop-color=\"#170a10\"/><stop offset=\"1\" stop-color=\"#0c0609\"/></radialGradient>\n")
+    out.push("<linearGradient id=\"rim\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#f6e9dc\"/><stop offset=\".35\" stop-color=\"$rim\"/><stop offset=\".7\" stop-color=\"#3a1a22\"/><stop offset=\"1\" stop-color=\"$rim\"/></linearGradient>\n")
+    out.push("<filter id=\"halo\" x=\"-200%\" y=\"-200%\" width=\"500%\" height=\"500%\"><feGaussianBlur stdDeviation=\"6\"/></filter>\n</defs>\n")
+    out.push("<rect width=\"1280\" height=\"720\" rx=\"20\" fill=\"#0a0507\"/>\n")
+    out.push("<circle cx=\"905\" cy=\"360\" r=\"$GLASS\" fill=\"url(#glass)\"/>\n")
+    out.push("<circle cx=\"905\" cy=\"360\" r=\"$GLASS\" fill=\"none\" stroke=\"url(#rim)\" stroke-width=\"2.5\"/>\n")
+    out.push("<circle cx=\"905\" cy=\"360\" r=\"${GLASS + 9.0}\" fill=\"none\" stroke=\"url(#rim)\" stroke-width=\".75\" opacity=\".6\"/>\n")
+}
+
+/// One faint ring for each move away from the start.
+priv fn push_rings(mut out: str, depth: u64) {
+    if depth == 0 { return }
+    out.push("<g fill=\"none\" stroke=\"#f6e9dc\" stroke-opacity=\".07\">\n")
+    for ring in 1..=depth {
+        out.push("<circle cx=\"905\" cy=\"360\" r=\"${tenths(REACH * ring.to_f64() / depth.to_f64())}\"/>\n")
+    }
+    out.push("</g>\n")
+}
+
+priv fn push_edges(mut out: str, map: atlas.Atlas, places: Vec<Place>) {
+    out.push("<path fill=\"none\" stroke=\"#e9c9c4\" stroke-opacity=\".26\" stroke-width=\".9\" d=\"")
+    for edge in map.edges {
+        out.push("M${spot(places[edge.from])}")
+        push_bend(mut out, places[edge.from], places[edge.to])
+    }
+    out.push("\"/>\n")
+}
+
+/// A line that leans towards the centre, so crossings read as threads and not as a grid.
+priv fn push_bend(mut out: str, a: Place, b: Place) {
+    let lean = Place { x: (a.x + b.x) * 0.43 + CENTRE.x * 0.14, y: (a.y + b.y) * 0.43 + CENTRE.y * 0.14 }
+    out.push("Q${spot(lean)} ${spot(b)}")
+}
+
+priv fn push_stars(mut out: str, map: atlas.Atlas, places: Vec<Place>) {
+    let size = star_size(map.stars.len())
+    for i in 0..map.stars.len() {
+        let at = "cx=\"${tenths(places[i].x)}\" cy=\"${tenths(places[i].y)}\""
+        if map.stars[i].mark == .Clear {
+            let delay = (i * 7 % 12).to_f64() / 2.0
+            out.push("<circle class=\"far\" style=\"animation-delay:-${tenths(delay)}s\" $at r=\"${tenths(size)}\" fill=\"#f8ece2\"/>\n")
+        } else {
+            out.push("<circle $at r=\"${tenths(size * 2.4)}\" fill=\"#ff3b52\" opacity=\".55\" filter=\"url(#halo)\"/>\n")
+            out.push("<circle $at r=\"${tenths(size * 1.15)}\" fill=\"#ff5468\"/>\n")
+        }
+    }
+    if places.len() > 0 {
+        out.push("<circle cx=\"905\" cy=\"360\" r=\"${tenths(size + 6.0)}\" fill=\"none\" stroke=\"#f8ece2\" stroke-width=\"1.2\"/>\n")
+    }
+}
+
+priv fn star_size(count: u64) -> f64 {
+    if count <= 80 { 4.2 } else if count <= 400 { 2.8 } else { 1.7 }
+}
+
+/// The shortest way to the nearest broken rule, drawn over everything else.
+priv fn push_path(mut out: str, path: Vec<u64>, places: Vec<Place>) {
+    if path.len() < 2 { return }
+    let omen = places[path[path.len() - 1]]
+    // One continuous line, so it draws itself from the start to the omen.
+    let line = "M${spot(places[path[0]])}"
+    for i in 1..path.len() { push_bend(mut line, places[path[i - 1]], places[path[i]]) }
+    out.push("<path fill=\"none\" stroke=\"#ff3b52\" stroke-opacity=\".3\" stroke-width=\"2\" d=\"$line\"/>\n")
+    out.push("<path class=\"way\" pathLength=\"1\" fill=\"none\" stroke=\"#ff6b7c\" stroke-width=\"3.2\" stroke-linecap=\"round\" d=\"$line\"/>\n")
+    out.push("<g class=\"omen\"><circle cx=\"${tenths(omen.x)}\" cy=\"${tenths(omen.y)}\" r=\"20\" fill=\"#ff3b52\" opacity=\".6\" filter=\"url(#halo)\"/>")
+    out.push("<circle cx=\"${tenths(omen.x)}\" cy=\"${tenths(omen.y)}\" r=\"7\" fill=\"#fff1ee\"/><circle cx=\"${tenths(omen.x)}\" cy=\"${tenths(omen.y)}\" r=\"14\" fill=\"none\" stroke=\"#ff6b7c\" stroke-width=\"1.5\"/></g>\n")
+}
+
+/// The words beside the map.
+priv fn push_story(mut out: str, m: mirror.Mirror, map: atlas.Atlas, path: Vec<u64>) {
+    let y = 108.0
+    push_text(mut out, "serif", MARGIN, y, 40.0, "#f8ece2", m.name)
+    y += 20.0
+    y = push_lines(mut out, "serif", y, 18.0, "#c9b3ae", m.say, 48)
+    y += 58.0
+    match map.verdict() {
+        .Haunted(star) => {
+            let title = match map.stars[star].mark {
+                .Broken(rule) => "Breaks ${m.rules[rule].name}"
+                .Stuck | .Clear => "Gets stuck"
+            }
+            push_text(mut out, "serif", MARGIN, y, 25.0, "#ff6b7c", title)
+            y += 40.0
+            for i in 1..path.len() {
+                if i > STEP_LIMIT {
+                    push_text(mut out, "serif", MARGIN + 32.0, y, 16.0, "#a98f8b", "and ${path.len() - 1 - STEP_LIMIT} more")
+                    break
+                }
+                if map.stars[path[i]].arrival is .Some(arrival) {
+                    push_text(mut out, "mono", MARGIN, y, 14.0, "#ff6b7c", "$i")
+                    push_text(mut out, "mono", MARGIN + 32.0, y, 14.0, "#f8ece2", m.moves[arrival.by].name)
+                    y = push_lines(mut out, "serif", y - 3.0, 15.0, "#a98f8b", m.moves[arrival.by].say, 54, MARGIN + 32.0)
+                    y += 31.0
+                }
+            }
+        }
+        .Clear => {
+            push_text(mut out, "serif", MARGIN, y, 25.0, "#cfe0f2", "Every rule holds")
+            y = push_lines(mut out, "serif", y + 6.0, 16.0, "#a98f8b", "No order of moves in this mirror can break one.", 48)
+        }
+        .Unfinished => {
+            push_text(mut out, "serif", MARGIN, y, 25.0, "#e8c987", "Not finished")
+            y = push_lines(mut out, "serif", y + 6.0, 16.0, "#a98f8b", "The limit stopped the walk, so this proves nothing yet.", 48)
+        }
+    }
+    let count = "${map.stars.len()} states   ${map.edges.len()} moves   ${map.haunted_len()} broken"
+    push_text(mut out, "serif", MARGIN, HEIGHT - 84.0, 15.0, "#a98f8b", "Every star is a state, and every ring is one move farther from the start.")
+    push_text(mut out, "mono", MARGIN, HEIGHT - 56.0, 14.0, "#a98f8b", count)
+}
+
+/// Writes `text` under `y`, wrapped at `columns` characters, and answers where the last line sits.
+priv fn push_lines(mut out: str, face: str, y: f64, size: f64, ink: str, text: str, columns: u64, x: f64 = MARGIN) -> f64 {
+    let at = y
+    let line = ""
+    for word in text.split(" ") {
+        if line.len() > 0 && line.len() + word.len() + 1 > columns {
+            at += size * 1.4
+            push_text(mut out, face, x, at, size, ink, line)
+            line = ""
+        }
+        if line.len() > 0 { line.push(" ") }
+        line.push(word)
+    }
+    if line.len() > 0 {
+        at += size * 1.4
+        push_text(mut out, face, x, at, size, ink, line)
+    }
+    at
+}
+
+priv fn push_text(mut out: str, face: str, x: f64, y: f64, size: f64, ink: str, text: str) {
+    out.push("<text class=\"$face\" xml:space=\"preserve\" x=\"${tenths(x)}\" y=\"${tenths(y)}\" font-size=\"${tenths(size)}\" fill=\"$ink\">${escape(text)}</text>\n")
+}
+
+priv fn escape(text: str) -> str {
+    text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+}
+
+priv fn spot(p: Place) -> str { "${tenths(p.x)} ${tenths(p.y)}" }
+
+/// One decimal is finer than a pixel, and it keeps the file the same on every machine.
+priv fn tenths(n: f64) -> str { std.text.fmt_f64_fixed(n, 1) }

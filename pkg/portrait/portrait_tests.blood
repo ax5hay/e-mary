@@ -1,0 +1,44 @@
+namespace portrait
+
+const LAMP: str = """
+    mirror lamp
+    say A lamp with a <loose> switch & a flicker.
+    dial light: off | on | burnt
+    move press
+      when light = off
+      then light = on
+    move burn-out
+      when light = on
+      then light = burnt
+    """
+
+test "every star has a place inside the glass, and the start is the centre" {
+    let map = atlas.chart(mirror.read(LAMP)?)
+    let centre = Place { x: 10.0, y: 20.0 }
+    let places = lay_out(map, centre, 5.0)
+    assert places.len() == map.stars.len()
+    assert places[0].x == centre.x && places[0].y == centre.y
+    let inside = true
+    for p in places {
+        let dx = p.x - centre.x
+        let dy = p.y - centre.y
+        if dx * dx + dy * dy > 25.01 { inside = false }
+    }
+    assert inside
+}
+
+test "words from a mirror cannot become markup" {
+    let m = mirror.read(LAMP)?
+    let picture = portrait.draw(m, atlas.chart(m))
+    assert picture.contains("&lt;loose&gt; switch &amp; a")
+    assert !picture.contains("<loose>")
+}
+
+test "a portrait says in words whether a rule can break" {
+    let calm = mirror.read(LAMP)?
+    let haunted = mirror.read("${LAMP}\nrule never-dark\nnever light = burnt\n")?
+    assert portrait.draw(calm, atlas.chart(calm)).contains("Star map of lamp: every rule holds")
+    let picture = portrait.draw(haunted, atlas.chart(haunted))
+    assert picture.contains("Star map of lamp: a rule can break")
+    assert picture.contains("Breaks never-dark") && picture.contains("burn-out")
+}

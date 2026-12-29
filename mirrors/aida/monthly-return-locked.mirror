@@ -1,0 +1,45 @@
+# The same flow after the cure: one lock per facility and month, held from the check to the save.
+# Nobody else can act in between, so checking and saving become a single move.
+
+mirror monthly-return-locked
+say The same three clerks now take turns, because checking and saving happen under one lock.
+
+dial monthly: idle | saved | refused
+dial day-one: idle | saved | refused
+dial day-two: idle | saved | refused
+
+move monthly-saves
+  say The server finds no daily rows and writes the month before letting go of the lock.
+  when monthly = idle and day-one != saved and day-two != saved
+  then monthly = saved
+
+move monthly-is-refused
+  say A daily row is already there, so the whole month is turned away.
+  when monthly = idle and (day-one = saved or day-two = saved)
+  then monthly = refused
+
+move day-one-saves
+  say The server finds no whole-month row and writes the day before letting go of the lock.
+  when day-one = idle and monthly != saved
+  then day-one = saved
+
+move day-one-is-refused
+  say The whole month is already there, so the day is turned away.
+  when day-one = idle and monthly = saved
+  then day-one = refused
+
+move day-two-saves
+  say The server finds no whole-month row and writes the day before letting go of the lock.
+  when day-two = idle and monthly != saved
+  then day-two = saved
+
+move day-two-is-refused
+  say The whole month is already there, so the day is turned away.
+  when day-two = idle and monthly = saved
+  then day-two = refused
+
+rule never-mixed
+  say Monthly and daily rows for one facility and month cannot be mixed.
+  never monthly = saved and (day-one = saved or day-two = saved)
+
+end when monthly != idle and day-one != idle and day-two != idle

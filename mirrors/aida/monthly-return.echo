@@ -1,0 +1,6 @@
+# A real run of createSubmission in Aida on PostgreSQL 16, with three returns sent together.
+monthly-finds-no-days
+day-one-finds-no-month
+monthly-saves
+day-two-is-refused
+day-one-saves

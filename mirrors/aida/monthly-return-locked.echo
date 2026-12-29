@@ -1,0 +1,5 @@
+# A real run of the cured service on PostgreSQL 16, with three returns sent together.
+# The lock joins each check to its save, so the two are recorded as one move.
+monthly-saves
+day-one-is-refused
+day-two-is-refused

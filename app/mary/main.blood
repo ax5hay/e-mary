@@ -1,0 +1,167 @@
+/// The `mary` command. Everything that touches files or the terminal lives in this package.
+namespace mary
+
+pub const VERSION: str = "0.1.0"
+
+/// Every mirror kept its rules, or the recording was faithful.
+pub const EXIT_CLEAR: u8 = 0
+/// A rule can break, a flow can get stuck, or a recording strayed.
+pub const EXIT_HAUNTED: u8 = 1
+/// The command could not do what was asked.
+pub const EXIT_REFUSED: u8 = 2
+
+priv const HELP: str = """
+    mary finds the order of events that breaks your system.
+
+    Usage
+      mary look FILE...            check every rule in every reachable state
+      mary draw FILE [-o OUT]      paint the star map as SVG
+      mary echo FILE RECORDING     replay what a real program did
+
+    Options
+      --json        print one JSON object per mirror (look and echo)
+      --limit N     chart at most N states (default 100000)
+      -o OUT        write the drawing to OUT
+      -h, --help    show this help
+      --version     show the version
+
+    Exit codes
+      0  every rule holds, or the recording is faithful
+      1  a rule can break, or the recording strays
+      2  the command or a file could not be understood
+
+    """
+
+/// What the command line asked for.
+pub struct Request {
+    pub verb: str
+    pub files: Vec<str>
+    pub out: Option<str> = .None
+    pub limit: u64 = atlas.DEFAULT_LIMIT
+    pub json: bool = false
+}
+
+/// A reason to stop, in words for the person at the terminal.
+pub struct Refusal { pub message: str }
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+    run(std.os.args())
+}
+
+/// Runs one command and answers its exit code.
+pub fn run(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+    let ink = Ink { on: std.sys.Stdio.is_tty(1) && std.sys.Env.var("NO_COLOR") is .None }
+    let outcome = try obey(args, ink)
+    match outcome {
+        .Ok(code) => code
+        .Err(refusal) => {
+            std.sys.Stdio.eprintln("mary: ${refusal.message}")
+            EXIT_REFUSED
+        }
+    }
+}
+
+priv fn obey(args: Vec<str>, ink: Ink) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Refusal } {
+    let request = read_request(args)?
+    match request.verb {
+        "help" => { print(HELP)?; EXIT_CLEAR }
+        "version" => { print("mary $VERSION\n")?; EXIT_CLEAR }
+        "look" => look(request, ink)?
+        "draw" => draw(request)?
+        "echo" => listen(request, ink)?
+        _ => fail Refusal { message: "there is no command called `${request.verb}`; try `mary --help`" }
+    }
+}
+
+/// Sorts the words of a command line into a request.
+pub fn read_request(args: Vec<str>) -> Request fails { Refusal } {
+    let words: Vec<str> = []
+    let request = Request { verb: "help", files: [] }
+    let at: u64 = 0
+    while at < args.len() {
+        let word = args[at].clone()
+        at += 1
+        match word {
+            "-h" | "--help" => return Request { verb: "help", files: [] }
+            "--version" => return Request { verb: "version", files: [] }
+            "--json" => request.json = true
+            "-o" => {
+                if at == args.len() { fail Refusal { message: "`-o` needs a file name" } }
+                request.out = .Some(args[at].clone())
+                at += 1
+            }
+            "--limit" => {
+                let amount = if at < args.len() { std.num.parse_u64(args[at]) ?? 0 } else { 0 }
+                if amount == 0 { fail Refusal { message: "`--limit` needs a whole number above zero" } }
+                request.limit = amount
+                at += 1
+            }
+            _ => {
+                if word.starts_with("-") { fail Refusal { message: "there is no option called `$word`; try `mary --help`" } }
+                words.push(word)
+            }
+        }
+    }
+    if words.len() > 0 {
+        request.verb = words[0].clone()
+        request.files = words.slice(1, words.len())
+    }
+    request
+}
+
+priv fn look(request: Request, ink: Ink) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Refusal } {
+    if request.files.len() == 0 { fail Refusal { message: "`look` needs a mirror: mary look FILE..." } }
+    let code = EXIT_CLEAR
+    for file in request.files {
+        let m = open_mirror(file)?
+        let map = atlas.chart(m, request.limit)
+        print(if request.json { look_json(m, map) } else { look_text(m, map, ink) })?
+        match map.verdict() {
+            .Clear => {}
+            .Haunted(_) => code = EXIT_HAUNTED
+            .Unfinished => if code == EXIT_CLEAR { code = EXIT_REFUSED }
+        }
+    }
+    code
+}
+
+priv fn draw(request: Request) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Refusal } {
+    if request.files.len() != 1 { fail Refusal { message: "`draw` needs one mirror: mary draw FILE [-o OUT]" } }
+    let m = open_mirror(request.files[0])?
+    let map = atlas.chart(m, std.num.min(request.limit, portrait.STAR_LIMIT))
+    let picture = portrait.draw(m, map)
+    if request.out is .Some(path) {
+        std.sys.write_text(path, picture) catch { e => fail Refusal { message: "could not write $path: $e" } }
+    } else {
+        print(picture)?
+    }
+    EXIT_CLEAR
+}
+
+priv fn listen(request: Request, ink: Ink) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Refusal } {
+    if request.files.len() != 2 { fail Refusal { message: "`echo` needs a mirror and a recording: mary echo FILE RECORDING" } }
+    let m = open_mirror(request.files[0])?
+    let sounds = echo.read(open_text(request.files[1])?)
+    if sounds.len() == 0 { fail Refusal { message: "${request.files[1]} has no moves in it" } }
+    let playback = echo.play(m, sounds)
+    print(if request.json { echo_json(m, sounds, playback) } else { echo_text(m, sounds, playback, ink) })?
+    if playback.outcome is .Faithful { EXIT_CLEAR } else { EXIT_HAUNTED }
+}
+
+priv fn open_mirror(path: str) -> mirror.Mirror needs { std.sys.Fs } fails { Refusal } {
+    let text = open_text(path)?
+    mirror.read(text) catch {
+        e => fail Refusal { message: "$path:${e.line}:${e.column}: ${e.message}\n      ${e.help}" }
+    }
+}
+
+priv fn open_text(path: str) -> str needs { std.sys.Fs } fails { Refusal } {
+    std.sys.Fs.read_text(path) catch {
+        std.sys.IoError { .. } => fail Refusal { message: "could not open $path" }
+        std.Malformed { .. } => fail Refusal { message: "$path is not UTF-8 text" }
+    }
+}
+
+priv fn print(text: str) needs { std.sys.Stdio } fails { Refusal } {
+    std.sys.Stdio.write_out(text) catch { _ => fail Refusal { message: "could not write to the terminal" } }
+}

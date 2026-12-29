@@ -1,0 +1,37 @@
+namespace echo
+
+const DOOR: str = """
+    mirror door
+    dial leaf: closed | open
+    dial bolt: loose | shut
+    move open
+      when leaf = closed
+      then leaf = open
+    move lock
+      when bolt = loose
+      then bolt = shut
+    rule never-bolted-open
+      never leaf = open and bolt = shut
+    """
+
+priv fn played(recording: str) -> Playback fails { mirror.Error } {
+    echo.play(mirror.read(DOOR)?, echo.read(recording))
+}
+
+test "a recording skips blanks and comments but keeps its line numbers" {
+    let sounds = echo.read("# a note\n\n  open\r\nlock\n")
+    assert sounds.len() == 2
+    assert sounds[0].name == "open" && sounds[0].line == 3
+}
+
+test "a recording the mirror allows is faithful" {
+    let p = played("open\n")?
+    assert p.outcome is .Faithful
+    assert p.states.len() == 2
+}
+
+test "a recording stops at the first sound that does not fit" {
+    assert played("open\nslam\n")?.outcome is .Unknown(1)
+    assert played("open\nopen\n")?.outcome is .Strayed { sound: 1, move_index: 0 }
+    assert played("open\nlock\nopen\n")?.outcome is .Haunted { sound: 1, rule: 0 }
+}

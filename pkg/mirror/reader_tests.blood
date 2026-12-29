@@ -1,0 +1,96 @@
+namespace mirror
+
+const DOOR: str = """
+    mirror door
+    say A door with a lock.
+
+    dial leaf: closed | open   # the first value is the start
+    dial bolt: loose | shut
+
+    move open
+      say Somebody pulls the handle.
+      when leaf = closed
+      then leaf = open
+
+    move lock
+      when bolt = loose
+      then bolt = shut
+
+    rule never-bolted-open
+      never leaf = open and bolt = shut
+
+    end when bolt = shut
+    """
+
+priv fn refusal(text: str) -> str {
+    let result = try mirror.read(text)
+    match result {
+        .Ok(_) => "accepted"
+        .Err(e) => "${e.line}:${e.column} ${e.message}"
+    }
+}
+
+test "a mirror keeps its names, words and order" {
+    let m = mirror.read(DOOR)?
+    assert m.name == "door"
+    assert m.say == "A door with a lock."
+    assert m.dials.len() == 2 && m.dials[1].values.len() == 2
+    assert m.moves.len() == 2 && m.moves[0].say == "Somebody pulls the handle."
+    assert m.rules[0].name == "never-bolted-open"
+    assert m.capacity() == 4
+}
+
+test "a move turns only the dials it names" {
+    let m = mirror.read(DOOR)?
+    let opened = m.turn(m.moves[0], mirror.START)
+    assert m.dials[0].show_value(opened) == "open"
+    assert m.dials[1].show_value(opened) == "loose"
+    assert m.broken_rule(opened) is .None
+    let bolted = m.turn(m.moves[1], opened)
+    assert m.broken_rule(bolted) is .Some(0)
+}
+
+test "and binds tighter than or, and brackets win" {
+    let head = "mirror t\ndial a: no | yes\ndial b: no | yes\ndial c: no | yes\nmove m\nthen a = yes\nrule r\nnever "
+    let loose = mirror.read("${head}a = yes or b = yes and c = yes")?
+    let tight = mirror.read("${head}(a = yes or b = yes) and c = yes")?
+    let negated = mirror.read("${head}not (a = no) and b != yes")?
+    // Digits from the left: c, b, a.
+    assert loose.broken_rule(1) is .Some(_) && tight.broken_rule(1) is .None
+    assert tight.broken_rule(5) is .Some(_) && loose.broken_rule(4) is .None
+    assert negated.broken_rule(1) is .Some(_) && negated.broken_rule(3) is .None
+}
+
+test "always is broken wherever its condition fails" {
+    let m = mirror.read("mirror t\ndial a: no | yes\nmove m\nthen a = yes\nrule r\nalways a = no")?
+    assert m.broken_rule(0) is .None
+    assert m.broken_rule(1) is .Some(0)
+}
+
+test "every refusal points at the word to fix" {
+    assert refusal("") == "1:1 this mirror is empty"
+    assert refusal("dial a: x | y") == "1:1 a mirror starts with its name"
+    assert refusal("mirror t\ndial a: x") == "2:10 a dial needs somewhere to turn"
+    assert refusal("mirror t\ndial a: x | x") == "2:13 `x` is already on this dial"
+    assert refusal("mirror t\ndial a: x | y\nmove m\nthen b = x") == "4:6 there is no dial called `b`"
+    assert refusal("mirror t\ndial a: x | y\nmove m\nthen a = z") == "4:10 `a` never shows `z`"
+    assert refusal("mirror t\ndial a: x | y\nmove m\nrule r") == "3:1 this move changes nothing"
+    assert refusal("mirror t\ndial a: x | y\nmove m\nthen a = y\nrule r") == "5:1 this rule promises nothing"
+    assert refusal("mirror t\nwibble") == "2:1 `wibble` does not start a line"
+    assert refusal("mirror t\ndial A: x | y") == "2:6 this character has no meaning here"
+}
+
+test "the reader answers any text without crashing, and what it accepts can move" (seed: u64, mut tape: std.Tape) {
+    let words = ["mirror", "dial", "move", "rule", "when", "then", "never", "end", "a", "b", "=", "!=", "|", ":", "(", ")", "and", "or", "not", "say x", "\n", "\n"]
+    let text = "mirror t\ndial a: a | b\n"
+    for _ in 0..tape.pick(40) {
+        text.push(words[tape.pick(words.len())])
+        text.push(" ")
+    }
+    let result = try mirror.read(text)
+    let usable = match result {
+        .Ok(m) => m.moves.len() > 0 && m.capacity() >= 2
+        .Err(e) => e.line > 0 && e.message.len() > 0
+    }
+    assert usable
+}

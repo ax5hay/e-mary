@@ -1,0 +1,41 @@
+/// Where each star sits. The start is the centre, each ring is one move farther out, and a star
+/// stays near the one that first reached it.
+namespace portrait
+
+priv const TAU: f64 = 6.283185307179586
+
+/// A place on the drawing.
+@derive(Copy)
+pub struct Place {
+    pub x: f64
+    pub y: f64
+}
+
+/// Lays `map` out inside a circle of `radius` around `centre`.
+pub fn lay_out(map: atlas.Atlas, centre: Place, radius: f64) -> Vec<Place> {
+    let count = map.stars.len()
+    let leaves: Vec<u64> = Vec.filled(count, 0)
+    // Stars are in the order they were reached, so every child follows its parent.
+    for back in 0..count {
+        let i = count - 1 - back
+        if leaves[i] == 0 { leaves[i] = 1 }
+        if map.stars[i].arrival is .Some(arrival) { leaves[arrival.from] += leaves[i] }
+    }
+    let from: Vec<f64> = Vec.filled(count, 0.0)
+    let used: Vec<f64> = Vec.filled(count, 0.0)
+    let rings = map.depth().to_f64()
+    let places: Vec<Place> = []
+    for i in 0..count {
+        let share = TAU * leaves[i].to_f64() / leaves[0].to_f64()
+        if map.stars[i].arrival is .Some(arrival) {
+            from[i] = from[arrival.from] + used[arrival.from]
+            used[arrival.from] = used[arrival.from] + share
+        } else {
+            from[i] = 0.0 - TAU / 4.0
+        }
+        let angle = from[i] + share / 2.0
+        let reach = if rings == 0.0 { 0.0 } else { radius * map.stars[i].depth.to_f64() / rings }
+        places.push(Place { x: centre.x + reach * std.f64.cos(angle), y: centre.y + reach * std.f64.sin(angle) })
+    }
+    places
+}

@@ -1,0 +1,156 @@
+/// What `mary` says, for people and for programs.
+namespace mary
+
+/// Colour, when the terminal wants it.
+@derive(Copy)
+pub struct Ink { pub on: bool }
+
+priv fn Ink.paint(ink: Ink, code: str, text: str) -> str {
+    if ink.on { "\x1b[${code}m$text\x1b[0m" } else { text.clone() }
+}
+
+priv const RED: str = "1;31"
+priv const PALE: str = "1;36"
+priv const AMBER: str = "1;33"
+priv const DIM: str = "2"
+priv const BOLD: str = "1"
+
+/// The answer to `look`, for a person.
+pub fn look_text(m: mirror.Mirror, map: atlas.Atlas, ink: Ink) -> str {
+    let out = "\n  ${ink.paint(BOLD, m.name)}  "
+    match map.verdict() {
+        .Clear => {
+            out.push(ink.paint(PALE, "clear"))
+            out.push("\n\n  Every rule holds in every state this mirror can reach.\n")
+        }
+        .Unfinished => {
+            out.push(ink.paint(AMBER, "unfinished"))
+            out.push("\n\n  The limit stopped the walk, so this proves nothing yet. Raise it with --limit.\n")
+        }
+        .Haunted(star) => {
+            out.push(ink.paint(RED, "haunted"))
+            let path = map.path(star)
+            out.push("\n\n  ${trouble(m, map.stars[star])} after ${count(path.len() - 1, "move")}.\n\n")
+            push_path(mut out, m, map, path, ink)
+        }
+    }
+    let tally = "${count(map.stars.len(), "state")}, ${count(map.edges.len(), "move")}, ${map.haunted_len()} broken"
+    out.push("\n  ${ink.paint(DIM, tally)}\n\n")
+    out
+}
+
+priv fn trouble(m: mirror.Mirror, star: atlas.Star) -> str {
+    match star.mark {
+        .Broken(rule) => "The rule ${m.rules[rule].name} breaks"
+        .Stuck | .Clear => "The flow gets stuck"
+    }
+}
+
+priv fn push_path(mut out: str, m: mirror.Mirror, map: atlas.Atlas, path: Vec<u64>, ink: Ink) {
+    for i in 1..path.len() {
+        if map.stars[path[i]].arrival is .Some(arrival) {
+            out.push("  ${ink.paint(RED, "$i")}  ${m.moves[arrival.by].name}\n")
+            if m.moves[arrival.by].say.len() > 0 { out.push("     ${ink.paint(DIM, m.moves[arrival.by].say)}\n") }
+        }
+    }
+}
+
+priv fn count(n: u64, noun: str) -> str { if n == 1 { "1 $noun" } else { "$n ${noun}s" } }
+
+/// The answer to `echo`, for a person.
+pub fn echo_text(m: mirror.Mirror, sounds: Vec<echo.Sound>, playback: echo.Playback, ink: Ink) -> str {
+    let out = "\n  ${ink.paint(BOLD, m.name)}  "
+    match playback.outcome {
+        .Faithful => {
+            out.push(ink.paint(PALE, "faithful"))
+            out.push("\n\n  The mirror allows all ${count(sounds.len(), "recorded move")}, and every rule held.\n\n")
+        }
+        .Unknown(sound) => {
+            out.push(ink.paint(AMBER, "strayed"))
+            out.push("\n\n  Line ${sounds[sound].line}: the mirror has no move called ${sounds[sound].name}.\n\n")
+        }
+        .Strayed { sound, move_index } => {
+            out.push(ink.paint(AMBER, "strayed"))
+            out.push("\n\n  Line ${sounds[sound].line}: the mirror does not allow ${m.moves[move_index].name} here.\n")
+            out.push("  Either the program did something it should not, or the mirror is out of date.\n\n")
+            push_dials(mut out, m, playback.states[playback.states.len() - 1])
+        }
+        .Haunted { sound, rule } => {
+            out.push(ink.paint(RED, "haunted"))
+            out.push("\n\n  Line ${sounds[sound].line}: ${sounds[sound].name} broke the rule ${m.rules[rule].name}.\n")
+            if m.rules[rule].say.len() > 0 { out.push("  ${ink.paint(DIM, m.rules[rule].say)}\n") }
+            out.push("\n")
+            push_dials(mut out, m, playback.states[playback.states.len() - 1])
+        }
+    }
+    out
+}
+
+priv fn push_dials(mut out: str, m: mirror.Mirror, state: u64) {
+    for d in m.dials { out.push("  ${d.name} = ${d.show_value(state)}\n") }
+    out.push("\n")
+}
+
+/// The version of the JSON that `look` and `echo` print. It grows when a field changes meaning.
+pub const SCHEMA: u64 = 1
+
+@derive(std.Json)
+priv struct LookReport {
+    schema: u64
+    mirror: str
+    verdict: str
+    rule: str
+    path: Vec<str>
+    states: u64
+    moves: u64
+    broken: u64
+}
+
+@derive(std.Json)
+priv struct EchoReport {
+    schema: u64
+    mirror: str
+    verdict: str
+    rule: str
+    line: u64
+    played: u64
+}
+
+/// The answer to `look`, for a program. `rule` is empty unless a rule broke.
+pub fn look_json(m: mirror.Mirror, map: atlas.Atlas) -> str {
+    let report = LookReport {
+        schema: SCHEMA, mirror: m.name.clone(), verdict: "clear", rule: "", path: []
+        states: map.stars.len(), moves: map.edges.len(), broken: map.haunted_len()
+    }
+    match map.verdict() {
+        .Clear => {}
+        .Unfinished => report.verdict = "unfinished"
+        .Haunted(star) => {
+            report.verdict = "haunted"
+            if map.stars[star].mark is .Broken(rule) { report.rule = m.rules[rule].name.clone() }
+            for at in map.path(star) {
+                if map.stars[at].arrival is .Some(arrival) { report.path.push(m.moves[arrival.by].name.clone()) }
+            }
+        }
+    }
+    "${std.json.encode(report)}\n"
+}
+
+/// The answer to `echo`, for a program. `line` is zero when the recording is faithful.
+pub fn echo_json(m: mirror.Mirror, sounds: Vec<echo.Sound>, playback: echo.Playback) -> str {
+    let report = EchoReport {
+        schema: SCHEMA, mirror: m.name.clone(), verdict: "faithful", rule: "", line: 0
+        played: playback.states.len() - 1
+    }
+    match playback.outcome {
+        .Faithful => {}
+        .Unknown(sound) => { report.verdict = "strayed"; report.line = sounds[sound].line }
+        .Strayed { sound, .. } => { report.verdict = "strayed"; report.line = sounds[sound].line }
+        .Haunted { sound, rule } => {
+            report.verdict = "haunted"
+            report.line = sounds[sound].line
+            report.rule = m.rules[rule].name.clone()
+        }
+    }
+    "${std.json.encode(report)}\n"
+}

@@ -1,0 +1,128 @@
+/// An atlas holds every state a mirror can reach, found breadth first, so the first way it reaches
+/// a state is also a shortest way.
+namespace atlas
+
+/// How many states to chart unless the caller asks for more.
+pub const DEFAULT_LIMIT: u64 = 100_000
+
+/// How a state was first reached.
+@derive(Copy, Eq)
+pub struct Arrival {
+    pub from: u64
+    pub by: u64
+}
+
+/// What is wrong with a state, if anything.
+@derive(Copy, Eq)
+pub enum Mark {
+    Clear
+    /// The state breaks the rule at this index.
+    Broken(u64)
+    /// Nothing can happen here, and the mirror does not call it an end.
+    Stuck
+}
+
+/// One state the mirror can reach.
+@derive(Copy, Eq)
+pub struct Star {
+    pub state: u64
+    pub depth: u64
+    pub arrival: Option<Arrival>
+    pub mark: Mark
+}
+
+/// One move from one star to another.
+@derive(Copy, Eq)
+pub struct Edge {
+    pub from: u64
+    pub to: u64
+    pub by: u64
+}
+
+/// The map of one mirror. Stars are in the order they were reached.
+pub struct Atlas {
+    pub stars: Vec<Star>
+    pub edges: Vec<Edge>
+    /// False when the limit stopped the walk, so nothing here is a proof.
+    pub complete: bool
+}
+
+/// What the atlas says about the mirror.
+@derive(Copy, Eq)
+pub enum Verdict {
+    /// Every reachable state keeps every rule.
+    Clear
+    /// The nearest star with something wrong.
+    Haunted(u64)
+    /// The limit was reached before anything went wrong.
+    Unfinished
+}
+
+/// Walks `m` from its start until every reachable state is charted, or `limit` states are.
+pub fn chart(m: mirror.Mirror, limit: u64 = DEFAULT_LIMIT) -> Atlas {
+    let map = Atlas { stars: [], edges: [], complete: true }
+    let seen: Map<u64, u64> = Map.new()
+    map.stars.push(Star { state: mirror.START, depth: 0, arrival: .None, mark: .Clear })
+    seen.insert(mirror.START, 0)
+    let at: u64 = 0
+    while at < map.stars.len() {
+        let here = map.stars[at]
+        let moved = false
+        for by in 0..m.moves.len() {
+            if !m.holds(m.moves[by].when, here.state) { continue }
+            moved = true
+            let state = m.turn(m.moves[by], here.state)
+            let to = seen.lookup(state) ?? map.stars.len()
+            if to == map.stars.len() {
+                if to >= limit {
+                    map.complete = false
+                    continue
+                }
+                seen.insert(state, to)
+                map.stars.push(Star { state, depth: here.depth + 1, arrival: .Some(Arrival { from: at, by }), mark: .Clear })
+            }
+            map.edges.push(Edge { from: at, to, by })
+        }
+        map.stars[at].mark = judge(m, here.state, moved)
+        at += 1
+    }
+    map
+}
+
+priv fn judge(m: mirror.Mirror, state: u64, moved: bool) -> Mark {
+    if m.broken_rule(state) is .Some(rule) { return .Broken(rule) }
+    if !moved && m.rest.len() > 0 && !m.holds(m.rest, state) { return .Stuck }
+    .Clear
+}
+
+/// The verdict on the whole map.
+pub fn Atlas.verdict(map: Atlas) -> Verdict {
+    for i in 0..map.stars.len() {
+        if map.stars[i].mark != .Clear { return .Haunted(i) }
+    }
+    if map.complete { .Clear } else { .Unfinished }
+}
+
+/// How many stars have something wrong with them.
+pub fn Atlas.haunted_len(map: Atlas) -> u64 {
+    let total: u64 = 0
+    for star in map.stars { if star.mark != .Clear { total += 1 } }
+    total
+}
+
+/// The depth of the farthest star.
+pub fn Atlas.depth(map: Atlas) -> u64 {
+    if map.stars.len() == 0 { 0 } else { map.stars[map.stars.len() - 1].depth }
+}
+
+/// The stars on a shortest way from the start to `star`, both included.
+pub fn Atlas.path(map: Atlas, star: u64) -> Vec<u64> {
+    let back: Vec<u64> = [star]
+    let at = star
+    while map.stars[at].arrival is .Some(arrival) {
+        at = arrival.from
+        back.push(at)
+    }
+    back.reverse()
+    back
+}

@@ -1,0 +1,61 @@
+/// An echo is a recording: one move name per line, in the order a real program made them. Playing
+/// it against a mirror shows whether the two still agree.
+namespace echo
+
+/// One recorded move and the line it was written on.
+pub struct Sound {
+    pub name: str
+    pub line: u64
+}
+
+/// How a recording compares with its mirror.
+@derive(Copy)
+pub enum Outcome {
+    /// Every move was allowed and every rule held.
+    Faithful
+    /// The mirror has no move by this name.
+    Unknown { sound: u64 }
+    /// The mirror has the move, but does not allow it here.
+    Strayed { sound: u64, move_index: u64 }
+    /// The move was allowed, and it broke a rule.
+    Haunted { sound: u64, rule: u64 }
+}
+
+/// A recording played to its end, or to the first sound that did not fit.
+pub struct Playback {
+    pub outcome: Outcome
+    /// The state after each move that was played, starting with the start.
+    pub states: Vec<u64>
+}
+
+/// Reads a recording. Blank lines and `#` comments are skipped.
+pub fn read(text: str) -> Vec<Sound> {
+    let sounds: Vec<Sound> = []
+    let line: u64 = 0
+    for raw in text.lines() {
+        line += 1
+        let name = raw.trim()
+        if name.len() == 0 || name.starts_with("#") { continue }
+        sounds.push(Sound { name: name.clone(), line })
+    }
+    sounds
+}
+
+/// Plays `sounds` against `m`, stopping at the first one that does not fit.
+pub fn play(m: mirror.Mirror, sounds: [Sound]) -> Playback {
+    let states: Vec<u64> = [mirror.START]
+    let state = mirror.START
+    for i in 0..sounds.len() {
+        let found = m.find_move(sounds[i].name)
+        let .Some(by) = found else { return Playback { outcome: .Unknown(i), states } }
+        if !m.holds(m.moves[by].when, state) {
+            return Playback { outcome: .Strayed { sound: i, move_index: by }, states }
+        }
+        state = m.turn(m.moves[by], state)
+        states.push(state)
+        if m.broken_rule(state) is .Some(rule) {
+            return Playback { outcome: .Haunted { sound: i, rule }, states }
+        }
+    }
+    Playback { outcome: .Faithful, states }
+}
