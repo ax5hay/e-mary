@@ -1,7 +1,7 @@
 /// The portrait: an atlas drawn as a star map in SVG.
 Package {
     name: "portrait"
-    version: "0.1.0"
+    version: "0.2.0"
     caps: []
     deps: [Dep { name: "atlas" }, Dep { name: "mirror" }]
 }

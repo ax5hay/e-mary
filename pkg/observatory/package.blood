@@ -1,0 +1,7 @@
+/// The observatory: an atlas as one web page that anybody can open and walk through.
+Package {
+    name: "observatory"
+    version: "0.2.0"
+    caps: []
+    deps: [Dep { name: "atlas" }, Dep { name: "mirror" }, Dep { name: "portrait" }]
+}

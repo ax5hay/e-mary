@@ -4,13 +4,18 @@
 set -eu
 cd "$(dirname -- "$0")/.."
 
+mkdir -p out
+
+# The observatory's page is bound into Blood source, so the two have to match.
+./tools/bind.sh "$PWD/out/bound.blood"
+cmp out/bound.blood pkg/observatory/bound.blood || { echo "run tools/bind.sh and commit the result" >&2; exit 1; }
+
 blood check
 blood lint
 blood test
 blood test pkg/atlas/atlas_tests.blood -k "model checker" --seeds 0:300
 blood test pkg/mirror/reader_tests.blood -k "without crashing" --seeds 0:300
 
-mkdir -p out
 blood build mary.main -o out/mary
 
 # The published mirrors must keep giving the answers the documentation describes.

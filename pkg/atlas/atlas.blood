@@ -39,10 +39,21 @@ pub struct Edge {
     pub by: u64
 }
 
+/// The nearest star where one particular thing goes wrong.
+@derive(Copy, Eq)
+pub struct Omen {
+    pub star: u64
+    pub mark: Mark
+}
+
 /// The map of one mirror. Stars are in the order they were reached.
 pub struct Atlas {
     pub stars: Vec<Star>
     pub edges: Vec<Edge>
+    /// One for each rule that can break, and one if the flow can get stuck, nearest first.
+    pub omens: Vec<Omen>
+    /// The moves that never became possible. It means something only when the atlas is complete.
+    pub idle: Vec<u64>
     /// False when the limit stopped the walk, so nothing here is a proof.
     pub complete: bool
 }
@@ -60,7 +71,10 @@ pub enum Verdict {
 
 /// Walks `m` from its start until every reachable state is charted, or `limit` states are.
 pub fn chart(m: mirror.Mirror, limit: u64 = DEFAULT_LIMIT) -> Atlas {
-    let map = Atlas { stars: [], edges: [], complete: true }
+    let map = Atlas { stars: [], edges: [], omens: [], idle: [], complete: true }
+    let used: Vec<bool> = Vec.filled(m.moves.len(), false)
+    let told: Vec<bool> = Vec.filled(m.rules.len(), false)
+    let told_stuck = false
     let seen: Map<u64, u64> = Map.new()
     map.stars.push(Star { state: mirror.START, depth: 0, arrival: .None, mark: .Clear })
     seen.insert(mirror.START, 0)
@@ -71,6 +85,7 @@ pub fn chart(m: mirror.Mirror, limit: u64 = DEFAULT_LIMIT) -> Atlas {
         for by in 0..m.moves.len() {
             if !m.holds(m.moves[by].when, here.state) { continue }
             moved = true
+            used[by] = true
             let state = m.turn(m.moves[by], here.state)
             let to = seen.lookup(state) ?? map.stars.len()
             if to == map.stars.len() {
@@ -83,23 +98,27 @@ pub fn chart(m: mirror.Mirror, limit: u64 = DEFAULT_LIMIT) -> Atlas {
             }
             map.edges.push(Edge { from: at, to, by })
         }
-        map.stars[at].mark = judge(m, here.state, moved)
+        let stuck = !moved && m.rest.len() > 0 && !m.holds(m.rest, here.state)
+        if stuck { map.stars[at].mark = .Stuck }
+        if m.broken_rule(here.state) is .Some(rule) { map.stars[at].mark = .Broken(rule) }
+        for rule in 0..m.rules.len() {
+            if told[rule] || !m.breaks(rule, here.state) { continue }
+            told[rule] = true
+            map.omens.push(Omen { star: at, mark: .Broken(rule) })
+        }
+        if stuck && !told_stuck {
+            told_stuck = true
+            map.omens.push(Omen { star: at, mark: .Stuck })
+        }
         at += 1
     }
+    map.idle = [by for by in 0..m.moves.len() if !used[by]]
     map
-}
-
-priv fn judge(m: mirror.Mirror, state: u64, moved: bool) -> Mark {
-    if m.broken_rule(state) is .Some(rule) { return .Broken(rule) }
-    if !moved && m.rest.len() > 0 && !m.holds(m.rest, state) { return .Stuck }
-    .Clear
 }
 
 /// The verdict on the whole map.
 pub fn Atlas.verdict(map: Atlas) -> Verdict {
-    for i in 0..map.stars.len() {
-        if map.stars[i].mark != .Clear { return .Haunted(i) }
-    }
+    if map.omens.len() > 0 { return .Haunted(map.omens[0].star) }
     if map.complete { .Clear } else { .Unfinished }
 }
 

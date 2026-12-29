@@ -56,6 +56,31 @@ test "draw writes the same SVG every time" {
     }
 }
 
+test "new writes a mirror that works and has something to find" {
+    provide { std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture } {
+        assert ask(["new", "ticket"])?.code == EXIT_CLEAR
+        assert mary.run(["look", "ticket.mirror"]) == EXIT_HAUNTED
+    }
+}
+
+test "new never replaces a file or accepts a name a mirror cannot have" {
+    provide { std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture } {
+        let a = ask(["new", "door"])?
+        assert a.code == EXIT_REFUSED && a.err.contains("already exists")
+        assert std.sys.Fs.read_text("door.mirror")? == DOOR
+        assert mary.run(["new", "../door"]) == EXIT_REFUSED
+        assert mary.run(["new", "two words"]) == EXIT_REFUSED
+    }
+}
+
+test "show writes a whole page" {
+    provide { std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture } {
+        assert ask(["show", "haunted.mirror", "-o", "map.html"])?.code == EXIT_CLEAR
+        let page = std.sys.Fs.read_text("map.html")?
+        assert page.starts_with("<!doctype html>") && page.contains("</html>")
+    }
+}
+
 test "echo tells a faithful recording from one that strays" {
     provide { std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture } {
         assert ask(["echo", "door.mirror", "good.echo"])?.code == EXIT_CLEAR
@@ -71,4 +96,11 @@ test "unknown commands and options are refused" {
         assert ask(["look"])?.code == EXIT_REFUSED
         assert ask([])?.code == EXIT_CLEAR
     }
+}
+
+test "a problem found before the limit still says the walk was cut short" {
+    let m = mirror.read("mirror cut\ndial a: x | y\ndial b: x | y | z\nmove go\nwhen a = x\nthen a = y\nmove on\nwhen b = x\nthen b = y\nmove far\nwhen b = y\nthen b = z\nrule still\nnever a = y\n")?
+    let map = atlas.chart(m, 3)
+    assert map.omens.len() == 1 && !map.complete
+    assert look_text(m, map, Ink { on: false }).contains("there may be more to find")
 }

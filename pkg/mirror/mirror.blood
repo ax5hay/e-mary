@@ -110,10 +110,13 @@ pub fn Mirror.turn(m: Mirror, step: Move, state: u64) -> u64 {
     next
 }
 
+/// Whether `state` breaks the rule at index `rule`.
+pub fn Mirror.breaks(m: Mirror, rule: u64, state: u64) -> bool { m.holds(m.rules[rule].broken, state) }
+
 /// The index of the first rule `state` breaks.
 pub fn Mirror.broken_rule(m: Mirror, state: u64) -> Option<u64> {
     for i in 0..m.rules.len() {
-        if m.holds(m.rules[i].broken, state) { return .Some(i) }
+        if m.breaks(i, state) { return .Some(i) }
     }
     .None
 }

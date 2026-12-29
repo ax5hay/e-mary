@@ -10,7 +10,7 @@ Install [Blood 0.0.26](https://github.com/anomalyco/blood#get-started), and then
 ./tools/check.sh
 ```
 
-The automated checks run the same script on macOS and Linux, so if it passes for you it should pass there as well. If your change affects the star map, run `./tools/draw.sh` and commit the new pictures with it.
+The automated checks run the same script on macOS and Linux, so if it passes for you it should pass there as well. If your change affects the star map, run `./tools/draw.sh` and commit the new pictures with it. If you edit the observatory in `pkg/observatory/page`, run `./tools/bind.sh` and commit what it writes.
 
 ## How we work
 

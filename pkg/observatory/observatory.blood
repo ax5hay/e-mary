@@ -1,0 +1,71 @@
+/// Turns an atlas into a single web page. The page carries its own data, style and script, and it
+/// never contacts the network, so it can be sent to somebody as a file.
+namespace observatory
+
+/// The most stars a page shows before a browser would start to struggle.
+pub const STAR_LIMIT: u64 = 5_000
+
+/// How finely a place is written down, with 1 as the edge of the glass.
+priv const FINENESS: f64 = 10000.0
+
+@derive(std.Json)
+priv struct DialView { name: str, values: Vec<str> }
+
+@derive(std.Json)
+priv struct NoteView { name: str, say: str }
+
+/// `rule` is -1 when the flow gets stuck.
+@derive(Copy, std.Json)
+priv struct OmenView { star: u64, rule: i64 }
+
+/// The whole of `m` and `map` as one web page.
+pub fn build(m: mirror.Mirror, map: atlas.Atlas) -> str {
+    let out = "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+    out.push("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">\n")
+    out.push("<title>${m.name} in the observatory</title>\n<style>\n")
+    out.push(STYLE)
+    out.push("</style>\n</head>\n<body>\n")
+    out.push(BODY)
+    out.push("<script type=\"application/json\" id=\"atlas\">")
+    // A mirror's words may hold anything, and this keeps them from closing the script early.
+    out.push(write_data(m, map).replace("<", "\\u003c"))
+    out.push("</script>\n<script>\n")
+    out.push(SCRIPT)
+    out.push("</script>\n</body>\n</html>\n")
+    out
+}
+
+priv fn write_data(m: mirror.Mirror, map: atlas.Atlas) -> str {
+    let dials = [DialView { name: d.name.clone(), values: d.values.clone() } for d in m.dials]
+    let moves = [NoteView { name: step.name.clone(), say: step.say.clone() } for step in m.moves]
+    let rules = [NoteView { name: rule.name.clone(), say: rule.say.clone() } for rule in m.rules]
+    let omens = [OmenView { star: omen.star, rule: rule_of(omen) } for omen in map.omens]
+    let out = "{\"name\":${std.json.encode(m.name)},\"say\":${std.json.encode(m.say)},\"complete\":${map.complete},\"depth\":${map.depth()}"
+    out.push(",\"dials\":${std.json.encode(dials)},\"moves\":${std.json.encode(moves)},\"rules\":${std.json.encode(rules)}")
+    out.push(",\"omens\":${std.json.encode(omens)},\"idle\":${std.json.encode(map.idle)},\"stars\":[")
+    push_stars(mut out, m, map)
+    out.push("],\"edges\":[")
+    for i in 0..map.edges.len() {
+        if i > 0 { out.push(",") }
+        out.push("[${map.edges[i].from},${map.edges[i].to},${map.edges[i].by}]")
+    }
+    out.push("]}")
+    out
+}
+
+priv fn rule_of(omen: atlas.Omen) -> i64 {
+    if omen.mark is .Broken(rule) { rule.to_i64() } else { -1 }
+}
+
+/// Each star as `[state, x, y, from, by, [broken rules], stuck]`.
+priv fn push_stars(mut out: str, m: mirror.Mirror, map: atlas.Atlas) {
+    let places = portrait.lay_out(map, portrait.Place { x: 0.0, y: 0.0 }, FINENESS)
+    for i in 0..map.stars.len() {
+        if i > 0 { out.push(",") }
+        let star = map.stars[i]
+        let arrival = star.arrival ?? atlas.Arrival { from: 0, by: 0 }
+        let broken = [rule for rule in 0..m.rules.len() if m.breaks(rule, star.state)]
+        let stuck = if star.mark == .Stuck { 1u64 } else { 0u64 }
+        out.push("[${star.state},${places[i].x.to_i64()},${places[i].y.to_i64()},${arrival.from},${arrival.by},${std.json.encode(broken)},$stuck]")
+    }
+}

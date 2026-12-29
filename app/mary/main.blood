@@ -1,7 +1,7 @@
 /// The `mary` command. Everything that touches files or the terminal lives in this package.
 namespace mary
 
-pub const VERSION: str = "0.1.0"
+pub const VERSION: str = "0.2.0"
 
 /// Every mirror kept its rules, or the recording was faithful.
 pub const EXIT_CLEAR: u8 = 0
@@ -14,14 +14,16 @@ priv const HELP: str = """
     mary finds the order of events that breaks your system.
 
     Usage
+      mary new NAME                write a starter mirror to NAME.mirror
       mary look FILE...            check every rule in every reachable state
+      mary show FILE [-o OUT]      build a web page where you can walk the map
       mary draw FILE [-o OUT]      paint the star map as SVG
       mary echo FILE RECORDING     replay what a real program did
 
     Options
       --json        print one JSON object per mirror (look and echo)
       --limit N     chart at most N states (default 100000)
-      -o OUT        write the drawing to OUT
+      -o OUT        write the page or the drawing to OUT
       -h, --help    show this help
       --version     show the version
 
@@ -67,6 +69,8 @@ priv fn obey(args: Vec<str>, ink: Ink) -> u8 needs { std.sys.Fs, std.sys.Stdio }
         "help" => { print(HELP)?; EXIT_CLEAR }
         "version" => { print("mary $VERSION\n")?; EXIT_CLEAR }
         "look" => look(request, ink)?
+        "new" => begin(request)?
+        "show" => show(request)?
         "draw" => draw(request)?
         "echo" => listen(request, ink)?
         _ => fail Refusal { message: "there is no command called `${request.verb}`; try `mary --help`" }
@@ -125,17 +129,43 @@ priv fn look(request: Request, ink: Ink) -> u8 needs { std.sys.Fs, std.sys.Stdio
     code
 }
 
+priv fn begin(request: Request) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Refusal } {
+    if request.files.len() != 1 { fail Refusal { message: "`new` needs a name: mary new NAME" } }
+    let name = request.files[0].clone()
+    let text = starter(name)
+    let result = try mirror.read(text)
+    if result is .Err(_) { fail Refusal { message: "`$name` cannot be a name; use small letters, digits and hyphens" } }
+    let path = "$name.mirror"
+    let taken = std.sys.Fs.exists(path) catch { e => fail Refusal { message: "could not tell whether $path already exists: $e" } }
+    if taken { fail Refusal { message: "$path already exists, so it was left as it is" } }
+    write(path, text)?
+    print("\n  Wrote $path, which has a mistake in it for you to find.\n\n  Try `mary look $path` first, and then `mary show $path -o $name.html`.\n\n")?
+    EXIT_CLEAR
+}
+
+priv fn show(request: Request) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Refusal } {
+    if request.files.len() != 1 { fail Refusal { message: "`show` needs one mirror: mary show FILE [-o OUT]" } }
+    let m = open_mirror(request.files[0])?
+    let map = atlas.chart(m, std.num.min(request.limit, observatory.STAR_LIMIT))
+    deliver(request, observatory.build(m, map))?
+    EXIT_CLEAR
+}
+
 priv fn draw(request: Request) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Refusal } {
     if request.files.len() != 1 { fail Refusal { message: "`draw` needs one mirror: mary draw FILE [-o OUT]" } }
     let m = open_mirror(request.files[0])?
     let map = atlas.chart(m, std.num.min(request.limit, portrait.STAR_LIMIT))
-    let picture = portrait.draw(m, map)
-    if request.out is .Some(path) {
-        std.sys.write_text(path, picture) catch { e => fail Refusal { message: "could not write $path: $e" } }
-    } else {
-        print(picture)?
-    }
+    deliver(request, portrait.draw(m, map))?
     EXIT_CLEAR
+}
+
+/// Puts `text` in the file the request names, or on the terminal if it names none.
+priv fn deliver(request: Request, text: str) needs { std.sys.Fs, std.sys.Stdio } fails { Refusal } {
+    if request.out is .Some(path) { write(path, text)? } else { print(text)? }
+}
+
+priv fn write(path: str, text: str) needs { std.sys.Fs } fails { Refusal } {
+    std.sys.write_text(path, text) catch { _ => fail Refusal { message: "could not write $path" } }
 }
 
 priv fn listen(request: Request, ink: Ink) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Refusal } {

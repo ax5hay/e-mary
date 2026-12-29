@@ -13,7 +13,10 @@ We use the same words everywhere: in the code, in the program's answers, in the 
 | **atlas** | Every state a mirror can reach, with the moves between them | graph, state space |
 | **star** | A state, once it has a place in an atlas | vertex, node |
 | **path** | A shortest way from the start to a star | trace, counterexample |
+| **omen** | The nearest state where one particular thing goes wrong | failure, violation |
+| **idle** | Said of a move that can never happen | dead, unreachable |
 | **portrait** | A drawing of an atlas | chart, render |
+| **observatory** | A web page where you can walk through an atlas | viewer, explorer, dashboard |
 | **echo** | A recording of what a real program did | log, trace |
 | **sound** | One move in an echo | entry, event |
 

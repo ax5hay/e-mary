@@ -27,11 +27,22 @@ pub fn look_text(m: mirror.Mirror, map: atlas.Atlas, ink: Ink) -> str {
             out.push(ink.paint(AMBER, "unfinished"))
             out.push("\n\n  The limit stopped the walk, so this proves nothing yet. Raise it with --limit.\n")
         }
-        .Haunted(star) => {
+        .Haunted(_) => {
             out.push(ink.paint(RED, "haunted"))
-            let path = map.path(star)
-            out.push("\n\n  ${trouble(m, map.stars[star])} after ${count(path.len() - 1, "move")}.\n\n")
-            push_path(mut out, m, map, path, ink)
+            out.push("\n")
+            for omen in map.omens {
+                let path = map.path(omen.star)
+                out.push("\n  ${trouble(m, omen)} after ${count(path.len() - 1, "move")}.\n\n")
+                push_path(mut out, m, map, path, ink)
+            }
+        }
+    }
+    if map.omens.len() > 0 && !map.complete {
+        out.push("\n  ${ink.paint(AMBER, "note")}  The limit stopped the walk, so there may be more to find. Raise it with --limit.\n")
+    }
+    if map.complete {
+        for by in map.idle {
+            out.push("\n  ${ink.paint(AMBER, "note")}  ${m.moves[by].name} can never happen, so its `when` line may be mistaken.\n")
         }
     }
     let tally = "${count(map.stars.len(), "state")}, ${count(map.edges.len(), "move")}, ${map.haunted_len()} broken"
@@ -39,8 +50,8 @@ pub fn look_text(m: mirror.Mirror, map: atlas.Atlas, ink: Ink) -> str {
     out
 }
 
-priv fn trouble(m: mirror.Mirror, star: atlas.Star) -> str {
-    match star.mark {
+priv fn trouble(m: mirror.Mirror, omen: atlas.Omen) -> str {
+    match omen.mark {
         .Broken(rule) => "The rule ${m.rules[rule].name} breaks"
         .Stuck | .Clear => "The flow gets stuck"
     }
@@ -104,6 +115,24 @@ priv struct LookReport {
     states: u64
     moves: u64
     broken: u64
+    omens: Vec<OmenReport>
+    idle: Vec<str>
+}
+
+/// One thing that goes wrong. `rule` is empty when the flow gets stuck.
+@derive(std.Json)
+priv struct OmenReport {
+    rule: str
+    path: Vec<str>
+}
+
+priv fn report_omen(m: mirror.Mirror, map: atlas.Atlas, omen: atlas.Omen) -> OmenReport {
+    let report = OmenReport { rule: "", path: [] }
+    if omen.mark is .Broken(rule) { report.rule = m.rules[rule].name.clone() }
+    for at in map.path(omen.star) {
+        if map.stars[at].arrival is .Some(arrival) { report.path.push(m.moves[arrival.by].name.clone()) }
+    }
+    report
 }
 
 @derive(std.Json)
@@ -116,21 +145,21 @@ priv struct EchoReport {
     played: u64
 }
 
-/// The answer to `look`, for a program. `rule` is empty unless a rule broke.
+/// The answer to `look`, for a program. `rule` and `path` repeat the nearest omen.
 pub fn look_json(m: mirror.Mirror, map: atlas.Atlas) -> str {
     let report = LookReport {
         schema: SCHEMA, mirror: m.name.clone(), verdict: "clear", rule: "", path: []
         states: map.stars.len(), moves: map.edges.len(), broken: map.haunted_len()
+        omens: [report_omen(m, map, omen) for omen in map.omens]
+        idle: if map.complete { [m.moves[by].name.clone() for by in map.idle] } else { [] }
     }
     match map.verdict() {
         .Clear => {}
         .Unfinished => report.verdict = "unfinished"
-        .Haunted(star) => {
+        .Haunted(_) => {
             report.verdict = "haunted"
-            if map.stars[star].mark is .Broken(rule) { report.rule = m.rules[rule].name.clone() }
-            for at in map.path(star) {
-                if map.stars[at].arrival is .Some(arrival) { report.path.push(m.moves[arrival.by].name.clone()) }
-            }
+            report.rule = report.omens[0].rule.clone()
+            report.path = report.omens[0].path.clone()
         }
     }
     "${std.json.encode(report)}\n"

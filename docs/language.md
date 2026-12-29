@@ -77,6 +77,10 @@ mary echo checkout.mirror checkout.echo
 
 If the mirror does not allow a step, either the program did something it should not have done or the mirror is out of date. Both are worth knowing.
 
+## Moves that never happen
+
+When E-Mary has seen every state and one of your moves was never possible, she mentions it at the end of her answer. Usually its `when` line asks for something that cannot come about, which means the mirror is not describing what you had in mind. A note like this does not change the verdict or the exit code.
+
 ## Limits
 
-E-Mary charts up to 100,000 states unless you raise the number with `--limit`. If she reaches the limit before she finishes, she says so and exits with 2, because an unfinished walk proves nothing. A drawing holds at most 2,000 states so that it stays small enough for a web page.
+E-Mary charts up to 100,000 states unless you raise the number with `--limit`. If she reaches the limit before she finishes, she says so and exits with 2, because an unfinished walk proves nothing. A drawing holds at most 2,000 states so that it stays small enough for a web page, and the observatory shows at most 5,000.

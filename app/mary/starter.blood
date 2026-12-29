@@ -1,0 +1,57 @@
+/// The mirror that `mary new` writes. It holds a small, common mistake on purpose, so that the
+/// first look finds something.
+namespace mary
+
+/// A starter mirror called `name`.
+pub fn starter(name: str) -> str {
+    let text = "mirror $name\n"
+    text.push(STARTER)
+    text
+}
+
+priv const STARTER: str = """
+    say Two people buy the last ticket at the same moment.
+
+    # A dial is something your system remembers. Its first value is where it starts.
+    dial ada: browsing | sees-ticket | has-ticket | too-late
+    dial ben: browsing | sees-ticket | has-ticket | too-late
+
+    # A move is one thing that happens in a single step. Reading and then writing are two moves,
+    # because somebody else can act in between.
+    move ada-looks
+      say Ada asks whether the ticket is still free.
+      when ada = browsing and ben != has-ticket
+      then ada = sees-ticket
+
+    move ada-buys
+      say The ticket is sold to Ada without asking again.
+      when ada = sees-ticket
+      then ada = has-ticket
+
+    move ada-is-turned-away
+      when ada = browsing and ben = has-ticket
+      then ada = too-late
+
+    move ben-looks
+      say Ben asks whether the ticket is still free.
+      when ben = browsing and ada != has-ticket
+      then ben = sees-ticket
+
+    move ben-buys
+      say The ticket is sold to Ben without asking again.
+      when ben = sees-ticket
+      then ben = has-ticket
+
+    move ben-is-turned-away
+      when ben = browsing and ada = has-ticket
+      then ben = too-late
+
+    # A rule is a promise that has to hold, whatever order the moves come in.
+    rule sold-once
+      say A ticket can only belong to one person.
+      never ada = has-ticket and ben = has-ticket
+
+    # This is where the flow may stop. Anywhere else, having nothing left to do is a problem.
+    end when (ada = has-ticket or ada = too-late) and (ben = has-ticket or ben = too-late)
+
+    """

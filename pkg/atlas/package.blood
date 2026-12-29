@@ -1,7 +1,7 @@
 /// The atlas: every state a mirror can reach, and the shortest way to each.
 Package {
     name: "atlas"
-    version: "0.1.0"
+    version: "0.2.0"
     caps: []
     deps: [Dep { name: "mirror" }]
     test_deps: [Dep { name: "verify", source: .Blood }]

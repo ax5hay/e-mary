@@ -2,5 +2,6 @@
 *.blood linguist-language=Rust
 *.mirror linguist-language=Text
 art/*.svg linguist-generated
+pkg/observatory/bound.blood linguist-generated
 package.lock linguist-generated
 package-lock.json linguist-generated

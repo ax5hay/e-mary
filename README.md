@@ -65,17 +65,33 @@ She answers with the path that leads to the problem:
   39 states, 62 moves, 7 broken
 ```
 
-There are three commands to learn:
+## Walk through it yourself
+
+`mary show` turns a mirror into the observatory, a web page where you can stand on any star, see what the system remembers there and choose what happens next. It plays the path to the problem for you when it opens, and the address of the page always describes where you are.
+
+```sh
+./out/mary show mirrors/aida/monthly-return.mirror -o monthly-return.html
+```
+
+<p align="center">
+  <img src="art/observatory.png" width="100%" alt="The observatory, showing the Aida mirror. A panel on the left lists what each clerk has done and what can happen next, and a red path crosses the star map to the state that breaks the rule.">
+</p>
+
+The page is a single file that never contacts the network, so you can attach it to an issue or send it to a colleague who has nothing installed.
+
+## The commands
 
 | Command | What it does |
 |---|---|
-| `mary look FILE` | Checks every rule in every state the mirror can reach. |
+| `mary new NAME` | Writes a starter mirror for you to change, with a mistake in it to find. |
+| `mary look FILE` | Checks every rule in every state the mirror can reach, and gives the shortest path to each one that breaks. |
+| `mary show FILE -o map.html` | Builds the observatory for a mirror. |
 | `mary draw FILE -o map.svg` | Paints the star map as an SVG you can put in a README or a pull request. |
 | `mary echo FILE RECORDING` | Replays what your real program did and tells you whether the mirror still agrees with it. |
 
 ## Use it on your own project
 
-A mirror is short enough to read in one sitting. This one describes a payment that can be retried:
+Run `mary new checkout` to get a mirror you can change, or start from an empty file. A mirror is short enough to read in one sitting. This one describes a payment that can be retried:
 
 ```text
 mirror checkout

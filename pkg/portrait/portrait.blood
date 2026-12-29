@@ -147,6 +147,11 @@ priv fn push_story(mut out: str, m: mirror.Mirror, map: atlas.Atlas, path: Vec<u
                     y += 31.0
                 }
             }
+            if map.omens.len() > 1 {
+                let others = map.omens.len() - 1
+                let more = if others == 1 { "One more thing can go wrong in this mirror." } else { "$others more things can go wrong in this mirror." }
+                push_text(mut out, "serif", MARGIN, HEIGHT - 112.0, 15.0, "#ff6b7c", more)
+            }
         }
         .Clear => {
             push_text(mut out, "serif", MARGIN, y, 25.0, "#cfe0f2", "Every rule holds")

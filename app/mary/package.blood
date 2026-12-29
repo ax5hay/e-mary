@@ -1,13 +1,14 @@
-/// The `mary` command: look, draw and echo.
+/// The `mary` command: new, look, show, draw and echo.
 Package {
     name: "mary"
-    version: "0.1.0"
+    version: "0.2.0"
     entry: "mary.main"
     caps: [.Env, .Fs, .Stdio]
     deps: [
         Dep { name: "atlas" }
         Dep { name: "echo" }
         Dep { name: "mirror" }
+        Dep { name: "observatory" }
         Dep { name: "portrait" }
     ]
 }

@@ -7,10 +7,13 @@ flowchart LR
   text([.mirror file]) --> mirror
   recording([.echo file]) --> echo
   mirror --> atlas --> portrait --> svg([star map])
+  atlas --> observatory --> page([web page])
+  portrait --> observatory
   mirror --> echo
   atlas --> mary
   echo --> mary
   portrait --> mary
+  observatory --> mary
   mary --> answer([answer and exit code])
 ```
 
@@ -19,6 +22,7 @@ flowchart LR
 | [`pkg/mirror`](../pkg/mirror) | Reads the language and knows what each move does | none |
 | [`pkg/atlas`](../pkg/atlas) | Finds every reachable state and the shortest path to each | none |
 | [`pkg/portrait`](../pkg/portrait) | Draws an atlas as SVG | none |
+| [`pkg/observatory`](../pkg/observatory) | Builds the web page where you can walk through an atlas | none |
 | [`pkg/echo`](../pkg/echo) | Plays a recording against a mirror | none |
 | [`app/mary`](../app/mary) | The command line | files, terminal, environment |
 
@@ -36,13 +40,15 @@ Arrows only ever point from left to right. A package never knows who is using it
 
 **Drawings do not vary.** The same mirror gives the same SVG every time. Our checks redraw the art in the README and compare it with the published files, which means the pictures can never fall behind the program.
 
+**The observatory is one file.** The page carries its own data, style and script, and its security policy forbids it from contacting the network, so you can attach it to an issue or open it years from now. Its sources are the ordinary web files in `pkg/observatory/page`. Blood cannot embed files yet, so `tools/bind.sh` copies them into Blood source and our checks make sure the copy is current.
+
 ## Where it can grow
 
 These are the places designed to be extended, and what each one asks of you.
 
 | To add | Where it goes | What stays as it is |
 |---|---|---|
-| Another kind of picture, such as an interactive page | A new package that takes an `atlas.Atlas` | Everything before the atlas |
+| Another kind of picture | A new package that takes an `atlas.Atlas` | Everything before the atlas |
 | A desktop app or an editor extension | A new folder in `app/`, using the same packages | All of `pkg/` |
 | Another way to record a program | A new reader that returns `Vec<echo.Sound>` | `echo.play` and its outcomes |
 | A new word in the language | `pkg/mirror/reader.blood`, with `docs/language.md` | Existing mirrors, which must keep their meaning |

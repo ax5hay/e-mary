@@ -58,6 +58,20 @@ test "the nearest broken state comes with its shortest path" {
     }
 }
 
+test "every broken rule gets its own shortest path, nearest first" {
+    let m = mirror.read("${DOOR}\nrule both\nnever leaf = open and bolt = shut\nrule bolted\nnever bolt = shut\nrule fine\nnever leaf = open and leaf = closed\n")?
+    let map = atlas.chart(m)
+    assert map.omens.len() == 2
+    assert map.omens[0].mark == .Broken(1) && map.path(map.omens[0].star).len() == 2
+    assert map.omens[1].mark == .Broken(0) && map.path(map.omens[1].star).len() == 3
+}
+
+test "a move that can never happen is named" {
+    let m = mirror.read("${DOOR}\nmove slam\nwhen leaf = open and leaf = closed\nthen leaf = closed\n")?
+    let map = atlas.chart(m)
+    assert map.idle.len() == 1 && m.moves[map.idle[0]].name == "slam"
+}
+
 test "a state with nowhere to go is stuck unless it is an end" {
     let resting = mirror.read("${DOOR}\nend when leaf = open\n")?
     let trapped = mirror.read("${DOOR}\nend when leaf = closed\n")?
